@@ -6,21 +6,28 @@ import Logo from '../components/Logo.jsx'
 
 const ROLE_ENTRIES = Object.entries(config.roles)
 
-function Form({ register }) {
+export function AuthPanel({ initialMode = 'login', embedded = false, onBackToTop }) {
   const { signIn, signUp, signInAsGuest } = useAuth()
   const nav = useNavigate()
   const location = useLocation()
 
+  const [mode, setMode] = useState(initialMode)
+  const register = mode === 'register'
+
   const [f, setF] = useState({
     name: '',
-    email: !register && location.state?.registeredEmail ? location.state.registeredEmail : '',
+    email: initialMode === 'login' && location.state?.registeredEmail ? location.state.registeredEmail : '',
     password: '',
     role: config.app.defaultRole,
   })
   const [showPw, setShowPw] = useState(false)
-  const [notice, setNotice] = useState(!register ? location.state?.notice || '' : '')
+  const [notice, setNotice] = useState(initialMode === 'login' ? location.state?.notice || '' : '')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    setMode(initialMode)
+  }, [initialMode])
 
   useEffect(() => {
     setErr('')
@@ -29,10 +36,18 @@ function Form({ register }) {
       if (location.state.registeredEmail) {
         setF((prev) => ({ ...prev, email: location.state.registeredEmail }))
       }
-    } else if (register) {
-      setNotice('')
     }
   }, [register, location.state])
+
+  const switchTab = (nextMode) => {
+    setErr('')
+    setNotice('')
+    if (embedded) {
+      setMode(nextMode)
+    } else {
+      nav(nextMode === 'register' ? '/daftar' : '/masuk')
+    }
+  }
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
 
@@ -50,14 +65,21 @@ function Form({ register }) {
         signInAsGuest(f.name, f.role)
         nav('/app')
       } else if (register) {
-        await signUp(f.name, f.email, f.password, f.role)
-        nav('/masuk', {
-          replace: true,
-          state: {
-            registeredEmail: f.email.trim().toLowerCase(),
-            notice: 'Akun berhasil dibuat. Silakan masuk dengan email dan kata sandi Anda.',
-          },
-        })
+        const cleanEmail = f.email.trim().toLowerCase()
+        await signUp(f.name, cleanEmail, f.password, f.role)
+        if (embedded) {
+          setMode('login')
+          setF((prev) => ({ ...prev, email: cleanEmail, password: '' }))
+          setNotice('Akun berhasil dibuat. Silakan masuk dengan email dan kata sandi Anda.')
+        } else {
+          nav('/masuk', {
+            replace: true,
+            state: {
+              registeredEmail: cleanEmail,
+              notice: 'Akun berhasil dibuat. Silakan masuk dengan email dan kata sandi Anda.',
+            },
+          })
+        }
       } else {
         await signIn(f.email, f.password)
         nav('/app')
@@ -75,10 +97,8 @@ function Form({ register }) {
   }
 
   return (
-    <div className="auth-seamless">
-      {/* SISI KIRI: DEEP OBSIDIAN SHOWCASE (5/12 Lebar) */}
+    <div className="auth-seamless slide-inset-reveal">
       <aside className="auth-left">
-        <div className="auth-left-glow" aria-hidden="true" />
         <div className="auth-left-top">
           <Logo light />
           <span className="auth-pill-badge">PORTAL PRESERVASI BUKTI &amp; LAYANAN PUBLIK</span>
@@ -125,10 +145,15 @@ function Form({ register }) {
         </div>
       </aside>
 
-      {/* SISI KANAN: SEAMLESS PURE WHITE FORM PANEL (7/12 Lebar) */}
       <section className="auth-right-seamless">
-        <div className="auth-panel-inner anim-enter">
-          <Link to="/" className="back">← Kembali ke beranda</Link>
+        <div className="auth-panel-inner">
+          {embedded && onBackToTop ? (
+            <button type="button" className="back back-btn" onClick={onBackToTop}>
+              ↑ Kembali ke slide awal
+            </button>
+          ) : (
+            <Link to="/" className="back">← Kembali ke beranda</Link>
+          )}
 
           <div className="auth-head">
             <span className="auth-kicker">
@@ -142,23 +167,22 @@ function Form({ register }) {
             </p>
           </div>
 
-          {/* Segmented Tab Switcher (Konsep Terang-main) */}
           <div className="auth-tabs" role="tablist" aria-label="Pilih mode autentikasi">
             <button
               type="button"
               role="tab"
               aria-selected={!register}
               className={`auth-tab ${!register ? 'active' : ''}`}
-              onClick={() => nav('/masuk')}
+              onClick={() => switchTab('login')}
             >
               Masuk
             </button>
             <button
               type="button"
               role="tab"
-              aria-selected={!!register}
+              aria-selected={register}
               className={`auth-tab ${register ? 'active' : ''}`}
-              onClick={() => nav('/daftar')}
+              onClick={() => switchTab('register')}
             >
               Daftar Akun Baru
             </button>
@@ -251,7 +275,6 @@ function Form({ register }) {
             </button>
           </form>
 
-          {/* Quick 1-Click Guest Role Shortcuts (Konsep Terang-main) */}
           {!register && (
             <div className="auth-quick-wrap">
               <span>Atau sekali klik masuk Mode Tamu sesuai peran:</span>
@@ -286,5 +309,5 @@ function Form({ register }) {
   )
 }
 
-export const Login = () => <Form />
-export const Register = () => <Form register />
+export const Login = () => <AuthPanel initialMode="login" />
+export const Register = () => <AuthPanel initialMode="register" />
