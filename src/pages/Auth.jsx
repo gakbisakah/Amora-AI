@@ -6,6 +6,20 @@ import Logo from '../components/Logo.jsx'
 
 const ROLE_ENTRIES = Object.entries(config.roles)
 
+const CheckIcon = () => (
+  <span className="auth-check" aria-hidden="true">
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+      <path
+        d="M3.5 8.5L6.5 11.5L12.5 4.75"
+        stroke="currentColor"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  </span>
+)
+
 export function AuthPanel({ initialMode = 'login', embedded = false, onBackToTop }) {
   const { signIn, signUp, signInAsGuest } = useAuth()
   const nav = useNavigate()
@@ -113,21 +127,21 @@ export function AuthPanel({ initialMode = 'login', embedded = false, onBackToTop
 
           <div className="auth-feature-list">
             <div className="auth-feature-item">
-              <span className="auth-check" aria-hidden="true">✓</span>
+              <CheckIcon />
               <div>
                 <strong>100% Lokal di Peramban &amp; Tanpa Unggah Berkas</strong>
                 <span>Berkas asli foto, video, atau percakapan tidak pernah dikirim ke server mana pun.</span>
               </div>
             </div>
             <div className="auth-feature-item">
-              <span className="auth-check" aria-hidden="true">✓</span>
+              <CheckIcon />
               <div>
                 <strong>Paket Lampiran Pra-Forensik &amp; Segel OpenTimestamps</strong>
                 <span>Manifes JSON dan Laporan PDF terstandar siap diverifikasi oleh UPTD PPA, Komdigi, maupun Polri.</span>
               </div>
             </div>
             <div className="auth-feature-item">
-              <span className="auth-check" aria-hidden="true">✓</span>
+              <CheckIcon />
               <div>
                 <strong>Akses Berbasis Peran &amp; Keluar Cepat (Esc 2×)</strong>
                 <span>Tampilan sidebar otomatis menyesuaikan peran Pelapor, Pendamping Hukum, atau Penyidik Siber.</span>
