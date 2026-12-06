@@ -13,6 +13,7 @@ const SLIDES = [
 
 export default function Landing() {
   const [active, setActive] = useState(0)
+  const [returningTop, setReturningTop] = useState(false)
   const [authMode, setAuthMode] = useState('login')
   const [h, setH] = useState(null)
   const [copied, setCopied] = useState(false)
@@ -22,7 +23,8 @@ export default function Landing() {
   const total = SLIDES.length
 
   const goTo = useCallback(
-    (idx) => {
+    (idx, fromTopBtn = false) => {
+      setReturningTop(Boolean(fromTopBtn))
       setActive(Math.max(0, Math.min(total - 1, idx)))
     },
     [total]
@@ -83,8 +85,8 @@ export default function Landing() {
     >
       {/* Active Slide Stage */}
       <div
-        key={active}
-        className={`deck-stage ${SLIDES[active].anim} ${active === total - 1 ? 'full-bleed' : ''}`}
+        key={`${active}-${returningTop ? 'top' : 'nav'}`}
+        className={`deck-stage ${returningTop && active === 0 ? 'slide-return-top' : SLIDES[active].anim} ${active === total - 1 ? 'full-bleed' : ''}`}
       >
         {/* SLIDE 0: HERO & UJI HASH LOKAL */}
         {active === 0 && (
@@ -276,13 +278,13 @@ export default function Landing() {
           <AuthPanel
             initialMode={authMode}
             embedded
-            onBackToTop={() => goTo(0)}
+            onBackToTop={() => goTo(0, true)}
           />
         )}
       </div>
 
       {/* Bottom Scroll / Next Cue */}
-      {active < total - 1 && (
+      {active < total - 1 ? (
         <button
           type="button"
           className="deck-scroll-cue"
@@ -291,6 +293,20 @@ export default function Landing() {
         >
           <span>SCROLL / LANJUT</span>
           <span className="deck-chevron" aria-hidden="true">⌄</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="deck-back-top"
+          onClick={() => goTo(0, true)}
+          title="Kembali ke slide pertama"
+          aria-label="Kembali ke slide pertama"
+        >
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 19V5" />
+            <path d="m5 12 7-7 7 7" />
+          </svg>
+          <span>Ke Awal</span>
         </button>
       )}
 
