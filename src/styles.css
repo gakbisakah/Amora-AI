@@ -86,6 +86,8 @@ html {
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  -webkit-text-size-adjust: 100%;
+  overflow-x: clip;
 }
 
 body {
@@ -93,6 +95,16 @@ body {
   font: 400 15px/1.65 var(--sans);
   color: var(--ink);
   background: var(--paper);
+  overflow-x: clip;
+  -webkit-tap-highlight-color: rgba(37, 70, 166, 0.12);
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
 }
 
 h1, h2, h3, h4 {
@@ -1672,6 +1684,18 @@ label.full textarea {
 .script button { flex-shrink: 0; }
 
 /* ── Sandbox Terminal ───────────────────────────────────────────────────── */
+.safe-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.safe-box h3 {
+  margin-bottom: 0.25rem;
+}
+
 .term {
   margin-top: 1.5rem;
   border-radius: var(--radius-lg);
@@ -2813,4 +2837,873 @@ label.full textarea {
 
 .deck-back-top:active {
   transform: translateY(-1px) scale(0.97);
+}
+
+/* ── Android & Mobile Dedicated Components (hidden on desktop) ──────────── */
+.side-top-exit,
+.android-bottom-nav,
+.auth-mobile-brand,
+.deck-mobile-controls {
+  display: none;
+}
+
+/* ── Dedicated Android & Mobile Responsive System ───────────────────────── */
+@media (max-width: 768px) {
+  /* Animated Slide Deck optimized for Android (keeps all 3D / ClipPath animations) */
+  .deck-shell {
+    height: 100dvh;
+    min-height: 100dvh;
+    overflow: hidden;
+  }
+
+  .deck-dots,
+  .deck-scroll-cue,
+  .deck-back-top {
+    display: none;
+  }
+
+  .deck-stage {
+    height: 100%;
+    min-height: 0;
+    justify-content: flex-start;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-y: contain;
+    padding-top: calc(1.25rem + env(safe-area-inset-top));
+    padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
+  }
+
+  .deck-stage.full-bleed {
+    padding-top: calc(0.5rem + env(safe-area-inset-top));
+    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .deck-stage.full-bleed .auth-seamless {
+    min-height: 0;
+    height: auto;
+  }
+
+  .deck-stage.full-bleed .auth-right-seamless {
+    min-height: 0;
+    padding: 1rem 1rem 1.5rem;
+  }
+
+  .deck-mobile-controls {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 55;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.55rem 0.85rem calc(0.55rem + env(safe-area-inset-bottom));
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(14px);
+    border-top: 1px solid var(--line);
+    box-shadow: 0 -6px 20px rgba(11, 16, 32, 0.08);
+  }
+
+  .deck-mobile-nav-btn {
+    border: 1px solid var(--line-strong);
+    background: var(--card);
+    color: var(--ink);
+    border-radius: 10px;
+    padding: 0.5rem 0.8rem;
+    font-size: 0.8rem;
+    font-weight: 600;
+    min-height: 40px;
+    white-space: nowrap;
+    transition: background-color 0.16s ease, color 0.16s ease, opacity 0.16s ease;
+  }
+
+  .deck-mobile-nav-btn.primary {
+    background: linear-gradient(180deg, var(--accent-mid) 0%, var(--accent) 100%);
+    color: #FFFFFF;
+    border-color: transparent;
+  }
+
+  .deck-mobile-nav-btn:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+  }
+
+  .deck-mobile-dots {
+    display: flex;
+    align-items: center;
+    gap: 0.38rem;
+  }
+
+  .deck-mobile-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    border: 0;
+    padding: 0;
+    background: #CBD5E1;
+    transition: width 0.25s var(--ease), background-color 0.2s ease;
+  }
+
+  .deck-mobile-dot.active {
+    width: 22px;
+    background: var(--accent-mid);
+  }
+  /* App Shell: Sticky Top Bar + Fixed Android Bottom Navigation */
+  .shell {
+    grid-template-columns: 1fr;
+    min-height: 100dvh;
+  }
+
+  .side {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    height: auto;
+    padding: calc(0.75rem + env(safe-area-inset-top)) 1rem 0.75rem;
+    gap: 0;
+    border-right: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 6px 20px rgba(11, 16, 32, 0.22);
+  }
+
+  .side-brand {
+    padding: 0;
+    gap: 0.5rem;
+  }
+
+  .side-brand-left {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .side nav,
+  .side-foot {
+    display: none;
+  }
+
+  .side-top-exit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(180deg, #DC2626 0%, var(--danger) 100%);
+    color: #FFFFFF;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    padding: 0.42rem 0.85rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+    flex-shrink: 0;
+    min-height: 36px;
+  }
+
+  .side-top-exit:active {
+    transform: scale(0.97);
+  }
+
+  /* Hide redundant floating QuickExit inside App Shell on mobile since top bar has it */
+  body:has(.shell) .quick-exit {
+    display: none;
+  }
+
+  .android-bottom-nav {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    background: rgba(11, 16, 32, 0.96);
+    backdrop-filter: blur(16px);
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 0.35rem 0.35rem calc(0.4rem + env(safe-area-inset-bottom));
+    box-shadow: 0 -8px 24px rgba(11, 16, 32, 0.22);
+  }
+
+  .android-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    padding: 0.4rem 0.2rem;
+    border-radius: 10px;
+    color: #94A3B8;
+    text-decoration: none;
+    font-size: 0.69rem;
+    font-weight: 600;
+    line-height: 1.15;
+    text-align: center;
+    min-height: 48px;
+    transition: background-color 0.16s ease, color 0.16s ease;
+  }
+
+  .android-nav-item svg {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+
+  .android-nav-item span {
+    display: block;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .android-nav-item.active {
+    color: #FFFFFF;
+    background: rgba(59, 130, 246, 0.24);
+  }
+
+  .android-nav-item.active svg {
+    color: #93C5FD;
+  }
+
+  .main {
+    padding: 1.2rem 1rem calc(5.8rem + env(safe-area-inset-bottom));
+  }
+
+  .legal {
+    margin-top: 2rem;
+    font-size: 0.78rem;
+  }
+
+  /* Auth mobile brand header */
+  .auth-mobile-brand {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-bottom: 0.85rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .desktop-only-back {
+    display: none;
+  }
+
+  .auth-right-seamless {
+    align-items: flex-start;
+    padding: calc(1.25rem + env(safe-area-inset-top)) 1rem calc(5.5rem + env(safe-area-inset-bottom));
+  }
+
+  .quick-exit {
+    right: 14px;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    padding: 0.55rem 1rem;
+    font-size: 0.82rem;
+    min-height: 42px;
+  }
+}
+
+@media (max-width: 640px) {
+  body {
+    font-size: 15px;
+    line-height: 1.62;
+  }
+
+  .container {
+    padding: 0 1rem;
+  }
+
+  h1 {
+    font-size: 1.55rem;
+    line-height: 1.2;
+  }
+
+  h2 {
+    font-size: 1.28rem;
+    line-height: 1.24;
+  }
+
+  h3 {
+    font-size: 1.02rem;
+    line-height: 1.3;
+  }
+
+  .page-head {
+    margin-bottom: 1.25rem;
+    padding-bottom: 1rem;
+  }
+
+  .sub {
+    font-size: 0.92rem;
+    line-height: 1.6;
+  }
+
+  /* Prevent button text clipping & ensure 44px Android touch targets */
+  .btn,
+  .ghost,
+  .btn-soft {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.35;
+    min-height: 44px;
+    padding: 0.65rem 1rem;
+  }
+
+  .sm {
+    min-height: 38px;
+    padding: 0.45rem 0.8rem;
+    font-size: 0.82rem;
+  }
+
+  .lg {
+    min-height: 48px;
+    padding: 0.8rem 1.15rem;
+    font-size: 0.95rem;
+  }
+
+  /* Prevent mobile zoom on input focus & maximize legibility */
+  input,
+  textarea,
+  select,
+  .auth-form-clean input {
+    font-size: 16px;
+    padding: 0.72rem 0.85rem;
+    min-height: 46px;
+  }
+
+  .pw-wrap input {
+    padding-right: 6.2rem;
+  }
+
+  .pw-toggle {
+    min-height: 38px;
+    padding: 0.4rem 0.65rem;
+    font-size: 0.84rem;
+  }
+
+  /* Cards & Surfaces */
+  .card {
+    padding: 1.15rem 1.05rem;
+    border-radius: var(--radius);
+  }
+
+  .bento-card {
+    padding: 1.25rem 1.1rem;
+    border-radius: var(--radius-lg);
+    gap: 1rem;
+  }
+
+  .banner {
+    font-size: 0.84rem;
+    line-height: 1.5;
+    padding: 0.7rem 0.9rem;
+    margin-bottom: 1.1rem;
+  }
+
+  /* Landing Mobile Typography & Hero */
+  .hero {
+    gap: 1.5rem;
+    padding: 0.5rem 0 0.25rem;
+  }
+
+  .hero h1 {
+    font-size: 1.85rem;
+    line-height: 1.15;
+    max-width: none;
+    margin-bottom: 0.85rem;
+  }
+
+  .lead {
+    font-size: 0.95rem;
+    line-height: 1.65;
+  }
+
+  .live-pill {
+    font-size: 0.74rem;
+    padding: 0.3rem 0.72rem;
+    margin-bottom: 0.9rem;
+    max-width: 100%;
+    white-space: normal;
+    line-height: 1.35;
+  }
+
+  .row {
+    margin-top: 1.2rem;
+    gap: 0.65rem;
+  }
+
+  .hero .row .btn,
+  .hero .row .ghost {
+    width: 100%;
+  }
+
+  .trust-strip {
+    margin-top: 1.35rem;
+    padding-top: 1rem;
+    gap: 0.45rem 1rem;
+    font-size: 0.8rem;
+  }
+
+  .live-body {
+    padding: 1.1rem 1rem 1.15rem;
+  }
+
+  .window-chrome {
+    padding: 0.7rem 0.95rem;
+  }
+
+  .window-title {
+    font-size: 0.7rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hashout {
+    padding: 0.85rem 0.9rem;
+  }
+
+  .hashout-top {
+    flex-wrap: wrap;
+  }
+
+  .hashout code {
+    font-size: 11.5px;
+    display: block;
+    width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .sec-head {
+    margin-bottom: 1.25rem;
+  }
+
+  .sec-head h2 {
+    font-size: 1.45rem;
+    line-height: 1.2;
+  }
+
+  .deck-head-center {
+    text-align: left;
+    margin: 0 0 1.25rem;
+  }
+
+  .deck-list {
+    font-size: 0.9rem;
+    gap: 0.55rem;
+  }
+
+  .agency-chip {
+    font-size: 0.76rem;
+    padding: 0.34rem 0.68rem;
+  }
+
+  /* Auth Page — Show ALL role descriptions & stack buttons cleanly */
+  .auth-head h1 {
+    font-size: 1.5rem;
+  }
+
+  .auth-head p {
+    font-size: 0.88rem;
+  }
+
+  .auth-tabs {
+    padding: 0.25rem;
+  }
+
+  .auth-tab {
+    min-height: 42px;
+    font-size: 0.86rem;
+    padding: 0.5rem 0.65rem;
+  }
+
+  .auth-form-clean .role-grid {
+    grid-template-columns: 1fr;
+    gap: 0.55rem;
+  }
+
+  .auth-form-clean .role-card {
+    text-align: left;
+    padding: 0.8rem 0.9rem;
+    gap: 0.25rem;
+  }
+
+  .auth-form-clean .role-card strong {
+    font-size: 0.9rem;
+  }
+
+  .auth-form-clean .role-card span {
+    display: block;
+    font-size: 0.81rem;
+    line-height: 1.45;
+  }
+
+  .auth-quick-grid {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+
+  .auth-quick-btn {
+    font-size: 0.86rem;
+    padding: 0.7rem 0.9rem;
+    min-height: 44px;
+  }
+
+  /* Dashboard */
+  .dash-hero {
+    padding: 1.35rem 1.15rem;
+    gap: 1rem;
+    border-radius: var(--radius-lg);
+  }
+
+  .dash-hero h1 {
+    font-size: 1.4rem;
+  }
+
+  .dash-hero p {
+    font-size: 0.9rem;
+  }
+
+  .dash-hero .btn {
+    width: 100%;
+  }
+
+  .stats {
+    gap: 0.65rem;
+    margin-bottom: 1.35rem;
+  }
+
+  .stat {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.95rem 1.1rem;
+    border-radius: var(--radius);
+  }
+
+  .stat span {
+    margin-bottom: 0;
+    font-size: 0.86rem;
+  }
+
+  .stat b {
+    font-size: 1.75rem;
+  }
+
+  .grid2 {
+    gap: 0.8rem;
+    margin-bottom: 1.5rem;
+  }
+
+  /* Responsive Stacked Table on Android (no horizontal scroll needed) */
+  .tbl-wrap {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    overflow: visible;
+  }
+
+  .tbl,
+  .tbl tbody,
+  .tbl tr,
+  .tbl td {
+    display: block;
+    width: 100%;
+  }
+
+  .tbl thead {
+    display: none;
+  }
+
+  .tbl tbody {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .tbl tr {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 0.85rem 1rem;
+    box-shadow: var(--shadow-xs);
+  }
+
+  .tbl td {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.42rem 0;
+    border-bottom: 1px solid var(--line);
+    font-size: 0.86rem;
+    text-align: right;
+  }
+
+  .tbl td:first-child {
+    padding-top: 0;
+  }
+
+  .tbl td:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .tbl td::before {
+    content: attr(data-label);
+    font-size: 0.73rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    text-align: left;
+    flex-shrink: 0;
+    padding-top: 0.1rem;
+  }
+
+  .tbl td strong,
+  .tbl td code {
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+
+  /* Dropzone */
+  .drop {
+    padding: 1.55rem 1rem;
+    margin: 0.65rem 0 1rem;
+  }
+
+  .drop strong {
+    font-size: 0.92rem;
+    word-break: break-word;
+  }
+
+  .drop span {
+    font-size: 0.83rem;
+  }
+
+  /* Vault Items */
+  .item {
+    gap: 0.95rem;
+  }
+
+  .item-body {
+    flex: 1 1 100%;
+  }
+
+  .item-head h3 {
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+
+  .item-hash {
+    display: block;
+    width: 100%;
+    font-size: 11.5px;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+  }
+
+  .btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+    width: 100%;
+  }
+
+  .btns button {
+    min-height: 42px;
+    padding: 0.5rem 0.65rem;
+    font-size: 0.82rem;
+    text-align: center;
+  }
+
+  /* Verifier */
+  .verdict {
+    padding: 1.2rem 1.05rem;
+  }
+
+  .verdict-meta code {
+    display: block;
+    width: 100%;
+    font-size: 11.5px;
+    overflow-wrap: anywhere;
+    word-break: break-all;
+  }
+
+  /* HUD / Respon Darurat */
+  .panel-form .btn.lg {
+    width: 100%;
+  }
+
+  .script {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.7rem;
+    padding: 0.9rem 0.95rem;
+  }
+
+  .script p {
+    font-size: 0.92rem;
+    line-height: 1.58;
+  }
+
+  .script button {
+    align-self: flex-end;
+    min-height: 40px;
+    min-width: 96px;
+  }
+
+  /* Sandbox / Audit Forensik */
+  .safe-box {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.9rem;
+  }
+
+  .safe-box .btn {
+    width: 100%;
+  }
+
+  .term-bar {
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    padding: 0.68rem 0.95rem;
+    font-size: 0.74rem;
+  }
+
+  .term pre {
+    padding: 0.95rem;
+    font-size: 12px;
+    line-height: 1.58;
+  }
+
+  /* Trial / Simulasi Sidang */
+  .score {
+    padding: 1.2rem 1.1rem;
+    gap: 0.9rem;
+  }
+
+  .score b {
+    font-size: 2.45rem;
+  }
+
+  .score-bar {
+    flex: 1 1 100%;
+    max-width: none;
+    width: 100%;
+  }
+
+  .finding-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+    font-size: 0.9rem;
+  }
+
+  /* Takedown Tracker */
+  .td-vault-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.7rem;
+    padding: 0.85rem 0.95rem;
+  }
+
+  .td-vault-bar .btn-soft {
+    width: 100%;
+  }
+
+  .td-submit-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+  }
+
+  .td-submit-row .btn {
+    width: 100%;
+  }
+
+  .td-telemetry .badge {
+    white-space: normal;
+    line-height: 1.4;
+    border-radius: 10px;
+  }
+
+  .td-sla-box {
+    min-width: 0;
+    max-width: none;
+    width: 100%;
+  }
+
+  .td-tracker-head {
+    align-items: flex-start;
+  }
+
+  .td-progress-meta {
+    min-width: 0;
+    width: 100%;
+    text-align: left;
+  }
+
+  .td-bar {
+    max-width: none;
+    width: 100%;
+  }
+
+  .td-step {
+    padding: 0.9rem 0.95rem;
+    gap: 0.75rem;
+  }
+
+  .td-step input[type="checkbox"] {
+    width: 22px;
+    height: 22px;
+    margin-top: 0.15rem;
+  }
+
+  .td-step-body {
+    min-width: 0;
+  }
+
+  .td-step-title {
+    font-size: 0.93rem;
+    line-height: 1.38;
+  }
+
+  .td-channel-btn {
+    width: 100%;
+  }
+
+  .td-case-pill {
+    max-width: 100%;
+  }
+
+  .td-case-pill button {
+    white-space: normal;
+    text-align: left;
+    min-height: 38px;
+  }
+
+  .td-sources code {
+    word-break: break-all;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 390px) {
+  .android-nav-item {
+    font-size: 0.65rem;
+    padding: 0.38rem 0.12rem;
+  }
+
+  .btns {
+    grid-template-columns: 1fr;
+  }
+
+  .side-status {
+    font-size: 0.68rem;
+    padding: 0.18rem 0.48rem;
+  }
 }

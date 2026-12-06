@@ -118,14 +118,14 @@ export default function Dashboard() {
             <tbody>
               {items.slice(0, 5).map((e) => (
                 <tr key={e.id}>
-                  <td><strong>{e.name}</strong></td>
-                  <td><code>{e.sha256.slice(0, 18)}…</code></td>
-                  <td>
+                  <td data-label="Berkas"><strong>{e.name}</strong></td>
+                  <td data-label="SHA-256"><code>{e.sha256.slice(0, 18)}…</code></td>
+                  <td data-label="Status">
                     <span className={`status-pill ${e.ots ? 'good' : 'neutral'}`}>
                       {e.ots ? 'Disegel' : 'Lokal'}
                     </span>
                   </td>
-                  <td>{new Date(e.captured_at).toLocaleString('id-ID')}</td>
+                  <td data-label="Waktu">{new Date(e.captured_at).toLocaleString('id-ID')}</td>
                 </tr>
               ))}
             </tbody>

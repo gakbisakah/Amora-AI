@@ -127,7 +127,7 @@ const MOCK = {
         order: 5,
         phase: 'Kanal Publik RI',
         title: 'Hubungi SAPA 129 / UPTD PPA atau Unit Siber Polri',
-        instruction: 'Bawa Laporan PDF Pra-Forensik dan Manifes JSON Amora untuk mempercepat verifikasi petugas layanan publik tanpa mengulang kronologi dari nol.',
+        instruction: 'Bawa Laporan PDF Pra-Forensik dan Manifes JSON Amora AI untuk mempercepat verifikasi petugas layanan publik tanpa mengulang kronologi dari nol.',
         target_url: config.publicChannels.sapa129,
       },
     ],

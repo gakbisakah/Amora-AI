@@ -122,19 +122,25 @@ export function AuthPanel({ initialMode = 'login', embedded = false, onBackToTop
 
       <section className="auth-right-seamless">
         <div className="auth-panel-inner">
+          {!embedded && (
+            <div className="auth-mobile-brand">
+              <Logo />
+              <Link to="/" className="back">← Beranda</Link>
+            </div>
+          )}
           {embedded && onBackToTop ? (
             <button type="button" className="back back-btn" onClick={onBackToTop}>
               ↑ Kembali ke slide awal
             </button>
-          ) : (
-            <Link to="/" className="back">← Kembali ke beranda</Link>
-          )}
+          ) : !embedded ? (
+            <Link to="/" className="back desktop-only-back">← Kembali ke beranda</Link>
+          ) : null}
 
           <div className="auth-head">
             <span className="auth-kicker">
               {register ? 'PENDAFTARAN AKUN BARU' : 'SESI MASUK AKUN'}
             </span>
-            <h1>{register ? 'Buat Akun Baru' : 'Masuk ke Amora'}</h1>
+            <h1>{register ? 'Buat Akun Baru' : 'Masuk ke Amora AI'}</h1>
             <p>
               {register
                 ? 'Pilih peran Anda dan lengkapi formulir di bawah untuk mulai mengamankan atau memverifikasi bukti.'

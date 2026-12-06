@@ -19,7 +19,8 @@ export default function Landing() {
   const [copied, setCopied] = useState(false)
 
   const wheelLock = useRef(false)
-  const touchY = useRef(null)
+  const touchStart = useRef(null)
+  const stageRef = useRef(null)
   const total = SLIDES.length
 
   const goTo = useCallback(
@@ -34,6 +35,12 @@ export default function Landing() {
     setAuthMode(mode)
     goTo(total - 1)
   }
+
+  useEffect(() => {
+    if (stageRef.current) {
+      stageRef.current.scrollTop = 0
+    }
+  }, [active])
 
   useEffect(() => {
     const onKey = (e) => {
@@ -53,20 +60,43 @@ export default function Landing() {
 
   const onWheel = (e) => {
     if (wheelLock.current || Math.abs(e.deltaY) < 28) return
+    const el = stageRef.current
+    if (el) {
+      const canScrollDown = el.scrollTop + el.clientHeight < el.scrollHeight - 4
+      const canScrollUp = el.scrollTop > 4
+      if ((e.deltaY > 0 && canScrollDown) || (e.deltaY < 0 && canScrollUp)) return
+    }
     wheelLock.current = true
     goTo(active + (e.deltaY > 0 ? 1 : -1))
     setTimeout(() => { wheelLock.current = false }, 720)
   }
 
   const onTouchStart = (e) => {
-    touchY.current = e.touches[0]?.clientY ?? null
+    const el = stageRef.current
+    const atTop = !el || el.scrollTop <= 6
+    const atBottom = !el || el.scrollTop + el.clientHeight >= el.scrollHeight - 6
+    touchStart.current = {
+      y: e.touches[0]?.clientY ?? null,
+      atTop,
+      atBottom,
+    }
   }
 
   const onTouchEnd = (e) => {
-    if (touchY.current === null) return
-    const dy = touchY.current - (e.changedTouches[0]?.clientY ?? touchY.current)
-    touchY.current = null
-    if (Math.abs(dy) > 48) goTo(active + (dy > 0 ? 1 : -1))
+    const start = touchStart.current
+    touchStart.current = null
+    if (!start || start.y === null) return
+    const endY = e.changedTouches[0]?.clientY ?? start.y
+    const dy = start.y - endY
+    if (Math.abs(dy) < 60) return
+    const el = stageRef.current
+    const nowAtTop = !el || el.scrollTop <= 6
+    const nowAtBottom = !el || el.scrollTop + el.clientHeight >= el.scrollHeight - 6
+    if (dy > 0 && start.atBottom && nowAtBottom) {
+      goTo(active + 1)
+    } else if (dy < 0 && start.atTop && nowAtTop) {
+      goTo(active - 1)
+    }
   }
 
   const copyHash = () => {
@@ -83,8 +113,9 @@ export default function Landing() {
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
-      {/* Active Slide Stage */}
+      {/* Active Slide Stage (Animasi aktif di Desktop & Android) */}
       <div
+        ref={stageRef}
         key={`${active}-${returningTop ? 'top' : 'nav'}`}
         className={`deck-stage ${returningTop && active === 0 ? 'slide-return-top' : SLIDES[active].anim} ${active === total - 1 ? 'full-bleed' : ''}`}
       >
@@ -101,7 +132,7 @@ export default function Landing() {
                   Jembatan bukti digital yang <em>utuh</em> antara warga dan layanan hukum.
                 </h1>
                 <p className="lead">
-                  Amora menyegel tangkapan layar, video, dan percakapan ancaman secara kriptografis langsung di perangkat Anda, menelusuri kanal takedown resmi secara real-time, lalu merapikan lampiran pelaporan untuk UPTD PPA, Komdigi, LBH, dan Unit Siber Polri.
+                  Amora AI menyegel tangkapan layar, video, dan percakapan ancaman secara kriptografis langsung di perangkat Anda, menelusuri kanal takedown resmi secara real-time, lalu merapikan lampiran pelaporan untuk UPTD PPA, Komdigi, LBH, dan Unit Siber Polri.
                 </p>
                 <div className="row">
                   <button type="button" onClick={() => openAuthSlide('login')} className="btn lg">
@@ -126,11 +157,11 @@ export default function Landing() {
                 <div className="live-body">
                   <div className="live-head">
                     <h3>Uji sidik jari bukti sekarang, tanpa akun</h3>
-                    <p>Seret satu berkas untuk melihat bagaimana integritasnya dikunci secara lokal.</p>
+                    <p>Pilih atau seret satu berkas untuk melihat bagaimana integritasnya dikunci secara lokal.</p>
                   </div>
                   <Dropzone
                     multiple={false}
-                    label="Letakkan satu berkas bukti di sini"
+                    label="Pilih atau letakkan satu berkas bukti di sini"
                     hint="Dihitung langsung di peramban. Berkas asli tidak pernah diunggah."
                     onFiles={async ([f]) => {
                       setCopied(false)
@@ -159,7 +190,7 @@ export default function Landing() {
           <div className="container deck-centered">
             <div className="sec-head deck-head-center">
               <span className="kicker">Tantangan &amp; Solusi Layanan Publik</span>
-              <h2>Mengapa <em>Amora</em> dibutuhkan warga &amp; petugas?</h2>
+              <h2>Mengapa <em>Amora AI</em> dibutuhkan warga &amp; petugas?</h2>
               <p>Menjembatani kesiapan bukti pelapor dengan kebutuhan verifikasi cepat dan transparan di institusi hukum.</p>
             </div>
             <div className="grid2 deck-compare">
@@ -176,7 +207,7 @@ export default function Landing() {
               </article>
               <article className="bento-card dark">
                 <div>
-                  <span className="kicker kicker-light">Solusi Pra-Forensik Amora</span>
+                  <span className="kicker kicker-light">Solusi Pra-Forensik Amora AI</span>
                   <h3>Paket pelaporan terstandar &amp; siap triase</h3>
                   <ul className="deck-list light">
                     <li>Sidik jari SHA-256 &amp; tanda tangan ECDSA dibuat detik itu juga tanpa unggahan berkas.</li>
@@ -218,7 +249,7 @@ export default function Landing() {
               <article className="bento-card">
                 <span className="layer-num">T2 · Verifikasi Independen</span>
                 <h3>Segel Waktu OpenTimestamps</h3>
-                <p className="sub">Hanya hash yang disegel ke jaringan Bitcoin. Keutuhan berkas tetap dapat dibuktikan bahkan tanpa server Amora.</p>
+                <p className="sub">Hanya hash yang disegel ke jaringan Bitcoin. Keutuhan berkas tetap dapat dibuktikan bahkan tanpa server Amora AI.</p>
               </article>
             </div>
           </div>
@@ -230,7 +261,7 @@ export default function Landing() {
             <div className="sec-head deck-head-center">
               <span className="kicker">Ruang Kerja Adaptif 3 Peran</span>
               <h2>Fitur lengkap yang <em>menyesuaikan</em> peran Anda</h2>
-              <p>Pelapor, Pendamping Hukum/LBH, dan Penyidik Siber otomatis melihat menu sidebar yang paling relevan.</p>
+              <p>Pelapor, Pendamping Hukum/LBH, dan Penyidik Siber otomatis melihat menu navigasi yang paling relevan.</p>
             </div>
             <div className="bento-grid">
               <article className="bento-card tinted bento-span-4">
@@ -283,7 +314,7 @@ export default function Landing() {
         )}
       </div>
 
-      {/* Bottom Scroll / Next Cue */}
+      {/* Desktop Bottom Scroll / Next Cue */}
       {active < total - 1 ? (
         <button
           type="button"
@@ -309,7 +340,7 @@ export default function Landing() {
         </button>
       )}
 
-      {/* Right-Side Vertical Chapter Dot Navigator (Konsep Terang-main) */}
+      {/* Desktop Right-Side Vertical Chapter Dot Navigator */}
       <nav className="deck-dots" aria-label="Navigasi slide presentasi">
         {SLIDES.map((s, idx) => (
           <button
@@ -321,6 +352,46 @@ export default function Landing() {
             aria-label={`Buka slide ${idx + 1}: ${s.label}`}
           />
         ))}
+      </nav>
+
+      {/* Mobile-only Bottom Slide Controls */}
+      <nav className="deck-mobile-controls" aria-label="Navigasi slide Android">
+        <button
+          type="button"
+          className="deck-mobile-nav-btn"
+          disabled={active === 0}
+          onClick={() => goTo(active - 1)}
+        >
+          ← Sebelumnya
+        </button>
+        <div className="deck-mobile-dots" aria-hidden="false">
+          {SLIDES.map((s, idx) => (
+            <button
+              key={s.label}
+              type="button"
+              className={`deck-mobile-dot ${active === idx ? 'active' : ''}`}
+              onClick={() => goTo(idx)}
+              aria-label={`Buka slide ${idx + 1}: ${s.label}`}
+            />
+          ))}
+        </div>
+        {active < total - 1 ? (
+          <button
+            type="button"
+            className="deck-mobile-nav-btn primary"
+            onClick={() => goTo(active + 1)}
+          >
+            Lanjut →
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="deck-mobile-nav-btn primary"
+            onClick={() => goTo(0, true)}
+          >
+            ↑ Awal
+          </button>
+        )}
       </nav>
     </div>
   )

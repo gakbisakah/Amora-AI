@@ -11,7 +11,7 @@ export function buildReport(rec) {
   d.setTextColor(248, 247, 244)
   d.setFont('helvetica', 'bold')
   d.setFontSize(15)
-  d.text('AMORA — DOKUMEN INTEGRITAS BUKTI PRA-FORENSIK', 15, 14)
+  d.text('AMORA AI — DOKUMEN INTEGRITAS BUKTI PRA-FORENSIK', 15, 14)
 
   d.setFont('helvetica', 'normal')
   d.setFontSize(9)
@@ -56,7 +56,7 @@ export function buildReport(rec) {
   field(
     'Status Segel Waktu Terbuka (OpenTimestamps Bitcoin)',
     rec.ots
-      ? 'TERSEGEL (.ots tersedia) — Dapat diverifikasi independen tanpa bergantung pada server Amora.'
+      ? 'TERSEGEL (.ots tersedia) — Dapat diverifikasi independen tanpa bergantung pada server Amora AI.'
       : 'LOKAL — Disarankan menjalankan penyegelan OpenTimestamps di Brankas Bukti untuk penguatan ekstra.'
   )
 
@@ -65,7 +65,7 @@ export function buildReport(rec) {
   d.setFont('helvetica', 'normal')
   d.setFontSize(8.8)
   const guide = d.splitTextToSize(
-    '1. Berkas bukti asli TIDAK PERNAH diunggah ke server Amora demi melindungi privasi korban sesuai prinsip pelindungan data pribadi.\n' +
+    '1. Berkas bukti asli TIDAK PERNAH diunggah ke server Amora AI demi melindungi privasi korban sesuai prinsip pelindungan data pribadi.\n' +
       '2. Petugas penerima laporan (SPKT/Unit Siber Polri, UPTD PPA, Komdigi, atau Pendamping LBH) dapat memverifikasi keaslian dan keutuhan berkas kapan saja dengan mencocokkan berkas asli dan berkas .manifest.json pada menu Verifikator Integritas atau menggunakan perintah standar sha256sum.\n' +
       '3. Apabila satu bit saja pada berkas berubah sejak waktu pengamanan di atas, nilai SHA-256 tidak akan cocok sehingga menjamin transparansi dan mencegah manipulasi barang bukti.',
     180
@@ -80,7 +80,7 @@ export function buildReport(rec) {
   d.setFontSize(7.8)
   d.setTextColor(90, 100, 115)
   const legal = d.splitTextToSize(
-    'Pernyataan Batasan Pra-Forensik: Dokumen ini dihasilkan secara otomatis di perangkat pelapor melalui Amora sebagai instrumen kesiapan bukti awal (pre-forensic readiness) mendukung UU No. 12 Tahun 2022 tentang TPKS & UU ITE, serta efisiensi pelayanan publik (SDG 16). Dokumen ini bukan pengganti Berita Acara Pemeriksaan Laboratorium Forensik Digital resmi Kepolisian Negara Republik Indonesia.',
+    'Pernyataan Batasan Pra-Forensik: Dokumen ini dihasilkan secara otomatis di perangkat pelapor melalui Amora AI sebagai instrumen kesiapan bukti awal (pre-forensic readiness) mendukung UU No. 12 Tahun 2022 tentang TPKS & UU ITE, serta efisiensi pelayanan publik (SDG 16). Dokumen ini bukan pengganti Berita Acara Pemeriksaan Laboratorium Forensik Digital resmi Kepolisian Negara Republik Indonesia.',
     180
   )
   d.text(legal, 15, y)
