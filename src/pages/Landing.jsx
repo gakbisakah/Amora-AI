@@ -31,7 +31,6 @@ export default function Landing() {
           <nav>
             <a href="#arsitektur" className="nav-text">Arsitektur</a>
             <a href="#layanan" className="nav-text">Layanan Publik</a>
-            <button onClick={handleGuestLogin} className="btn-soft">Mode Tamu</button>
             <Link to="/masuk" className="ghost">Masuk</Link>
             <Link to="/daftar" className="btn">Buat akun</Link>
           </nav>
