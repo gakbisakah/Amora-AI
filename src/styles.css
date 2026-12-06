@@ -2162,7 +2162,8 @@ label.full textarea {
 .auth-seamless {
   display: grid;
   grid-template-columns: 5fr 7fr;
-  min-height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
   background: #FFFFFF;
 }
 
@@ -2171,18 +2172,18 @@ label.full textarea {
     radial-gradient(560px 380px at 95% 4%, rgba(59, 130, 246, 0.24), transparent 62%),
     linear-gradient(165deg, #0B1020 0%, #111D3E 100%);
   color: #FFFFFF;
-  padding: clamp(2rem, 4.5vw, 3.75rem);
+  padding: clamp(1.5rem, 3.2vh, 2.75rem) clamp(1.75rem, 3.5vw, 3rem);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 2.5rem;
+  gap: 1.25rem;
   position: relative;
   overflow: hidden;
 }
 
 .auth-left-top {
   display: grid;
-  gap: 1.25rem;
+  gap: 0.85rem;
   max-width: 480px;
   position: relative;
   z-index: 2;
@@ -2192,9 +2193,9 @@ label.full textarea {
   justify-self: start;
   display: inline-flex;
   align-items: center;
-  padding: 0.34rem 0.85rem;
+  padding: 0.28rem 0.78rem;
   border-radius: 999px;
-  font: 700 0.7rem/1.3 var(--mono);
+  font: 700 0.68rem/1.3 var(--mono);
   letter-spacing: 0.06em;
   background: rgba(59, 130, 246, 0.16);
   color: #93C5FD;
@@ -2203,7 +2204,7 @@ label.full textarea {
 
 .auth-left h2 {
   color: #FFFFFF;
-  font-size: clamp(1.8rem, 3vw, 2.55rem);
+  font-size: clamp(1.55rem, 2.5vw, 2.25rem);
   font-weight: 750;
   line-height: 1.12;
   margin: 0;
@@ -2218,33 +2219,33 @@ label.full textarea {
 
 .auth-left-desc {
   color: #CBD5E1;
-  font-size: 0.92rem;
-  line-height: 1.65;
+  font-size: 0.86rem;
+  line-height: 1.58;
   margin: 0;
 }
 
 .auth-feature-list {
   display: grid;
-  gap: 1rem;
-  padding-top: 0.4rem;
+  gap: 0.72rem;
+  padding-top: 0.2rem;
 }
 
 .auth-feature-item {
   display: flex;
   align-items: flex-start;
-  gap: 0.8rem;
+  gap: 0.72rem;
 }
 
 .auth-check {
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
   background: rgba(59, 130, 246, 0.2);
   color: #93C5FD;
   display: inline-grid;
   place-items: center;
   font-weight: 700;
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   flex-shrink: 0;
   margin-top: 2px;
 }
@@ -2252,16 +2253,16 @@ label.full textarea {
 .auth-feature-item strong {
   display: block;
   color: #FFFFFF;
-  font-size: 0.88rem;
+  font-size: 0.84rem;
   font-weight: 600;
-  margin-bottom: 0.15rem;
+  margin-bottom: 0.1rem;
 }
 
 .auth-feature-item span {
   display: block;
   color: #94A3B8;
-  font-size: 0.8rem;
-  line-height: 1.48;
+  font-size: 0.77rem;
+  line-height: 1.42;
 }
 
 .auth-left-foot {
@@ -2270,9 +2271,9 @@ label.full textarea {
   justify-content: space-between;
   gap: 0.6rem;
   flex-wrap: wrap;
-  padding-top: 1.25rem;
+  padding-top: 0.9rem;
   border-top: 1px solid rgba(255, 255, 255, 0.12);
-  font: 500 0.78rem/1.4 var(--mono);
+  font: 500 0.75rem/1.4 var(--mono);
   color: #94A3B8;
   position: relative;
   z-index: 2;
@@ -2285,48 +2286,50 @@ label.full textarea {
 
 .auth-right-seamless {
   background: #FFFFFF;
-  padding: clamp(2rem, 5vw, 4rem) clamp(1.5rem, 6vw, 4.5rem);
+  padding: clamp(1.2rem, 2.8vh, 2.5rem) clamp(1.5rem, 5vw, 4rem);
   display: flex;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
 }
 
 .auth-panel-inner {
   width: 100%;
   max-width: 560px;
   display: grid;
-  gap: 1.25rem;
+  gap: 0.85rem;
 }
 
 .auth-head {
   display: grid;
-  gap: 0.3rem;
+  gap: 0.2rem;
 }
 
 .auth-kicker {
-  font: 700 0.74rem/1.2 var(--mono);
+  font: 700 0.7rem/1.2 var(--mono);
   letter-spacing: 0.08em;
   color: var(--accent-mid);
   text-transform: uppercase;
 }
 
 .auth-head h1 {
-  font-size: clamp(1.75rem, 2.8vw, 2.2rem);
+  font-size: clamp(1.45rem, 2.3vw, 1.95rem);
   margin: 0;
 }
 
 .auth-head p {
   margin: 0;
   color: var(--ink-muted);
-  font-size: 0.92rem;
+  font-size: 0.86rem;
+  line-height: 1.45;
 }
 
 .auth-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.4rem;
+  gap: 0.35rem;
   background: var(--paper);
-  padding: 0.35rem;
+  padding: 0.28rem;
   border-radius: var(--radius);
   border: 1px solid var(--line);
 }
@@ -2335,10 +2338,10 @@ label.full textarea {
   border: 0;
   background: transparent;
   color: var(--ink-muted);
-  font-size: 0.88rem;
+  font-size: 0.85rem;
   font-weight: 600;
-  padding: 0.68rem 1rem;
-  border-radius: 9px;
+  padding: 0.56rem 0.9rem;
+  border-radius: 8px;
   transition: background-color 0.18s var(--ease), color 0.18s var(--ease), box-shadow 0.18s var(--ease);
 }
 
@@ -2354,34 +2357,58 @@ label.full textarea {
 
 .auth-form-clean {
   display: grid;
-  gap: 1.05rem;
+  gap: 0.75rem;
+}
+
+.auth-form-clean label {
+  gap: 0.25rem;
+  font-size: 0.83rem;
 }
 
 .auth-form-clean input {
   background: var(--paper);
-  padding: 0.78rem 0.95rem;
-  border-radius: 10px;
+  padding: 0.62rem 0.85rem;
+  font-size: 0.89rem;
+  border-radius: 9px;
 }
 
 .auth-form-clean input:focus {
   background: #FFFFFF;
 }
 
+.auth-form-clean .role-grid {
+  gap: 0.55rem;
+}
+
+.auth-form-clean .role-card {
+  padding: 0.6rem 0.72rem;
+  gap: 0.18rem;
+}
+
+.auth-form-clean .role-card strong {
+  font-size: 0.81rem;
+}
+
+.auth-form-clean .role-card span {
+  font-size: 0.72rem;
+  line-height: 1.32;
+}
+
 .auth-submit {
   width: 100%;
-  padding: 0.9rem 1.5rem;
-  margin-top: 0.25rem;
+  padding: 0.76rem 1.35rem;
+  margin-top: 0.15rem;
 }
 
 .auth-quick-wrap {
-  padding-top: 1.15rem;
+  padding-top: 0.85rem;
   border-top: 1px solid var(--line);
   display: grid;
-  gap: 0.65rem;
+  gap: 0.55rem;
 }
 
 .auth-quick-wrap span {
-  font-size: 0.82rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--muted);
 }
@@ -2389,13 +2416,13 @@ label.full textarea {
 .auth-quick-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 0.6rem;
+  gap: 0.55rem;
 }
 
 .auth-quick-btn {
-  padding: 0.68rem 0.6rem;
-  border-radius: 10px;
-  font-size: 0.8rem;
+  padding: 0.58rem 0.5rem;
+  border-radius: 9px;
+  font-size: 0.78rem;
   font-weight: 700;
   text-align: center;
   border: 1px solid var(--line-strong);
@@ -2439,14 +2466,47 @@ label.full textarea {
 @media (max-width: 960px) {
   .auth-seamless {
     grid-template-columns: 1fr;
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
   }
 
   .auth-left {
-    padding: 2rem 1.5rem;
+    display: none;
+  }
+
+  .auth-right-seamless {
+    min-height: 100dvh;
+    padding: 1.4rem 1.15rem 2.2rem;
+    overflow: visible;
+  }
+
+  .auth-panel-inner {
+    gap: 0.9rem;
+  }
+
+  .auth-form-clean .role-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.4rem;
+  }
+
+  .auth-form-clean .role-card span {
+    display: none;
+  }
+
+  .auth-form-clean .role-card {
+    text-align: center;
+    padding: 0.55rem 0.4rem;
   }
 
   .auth-quick-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.4rem;
+  }
+
+  .auth-quick-btn {
+    font-size: 0.72rem;
+    padding: 0.52rem 0.3rem;
   }
 }
 
@@ -2571,6 +2631,7 @@ label.full textarea {
 .deck-stage.full-bleed {
   padding: 0;
   display: block;
+  overflow: hidden;
 }
 
 .deck-hero {
