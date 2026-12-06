@@ -4,16 +4,16 @@ import Logo from './Logo.jsx'
 import { quickExit } from './QuickExit.jsx'
 
 const NAV_MAIN = [
-  { to: '/app', label: 'Ringkasan', end: true },
-  { to: '/app/brankas', label: 'Brankas bukti' },
-  { to: '/app/verifikator', label: 'Verifikator' },
+  { to: '/app', label: 'Beranda', end: true },
+  { to: '/app/brankas', label: 'Brankas Bukti' },
+  { to: '/app/verifikator', label: 'Verifikasi' },
 ]
 
 const NAV_TOOLS = [
-  { to: '/app/takedown', label: 'Pemburu takedown' },
-  { to: '/app/hud', label: 'HUD saat diteror' },
-  { to: '/app/sandbox', label: 'Sandbox forensik' },
-  { to: '/app/uji-sidang', label: 'Uji sidang' },
+  { to: '/app/takedown', label: 'Jalur Takedown' },
+  { to: '/app/hud', label: 'Respon Darurat' },
+  { to: '/app/sandbox', label: 'Audit Forensik' },
+  { to: '/app/uji-sidang', label: 'Simulasi Sidang' },
 ]
 
 export default function AppLayout() {
@@ -37,7 +37,7 @@ export default function AppLayout() {
             ))}
           </div>
           <div className="nav-group">
-            <span className="nav-label">Alat Bantu</span>
+            <span className="nav-label">Tindakan</span>
             {NAV_TOOLS.map((n) => (
               <NavLink key={n.to} to={n.to} className="navlink">
                 {n.label}
