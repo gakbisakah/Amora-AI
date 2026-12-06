@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../lib/auth.jsx'
 import Logo from './Logo.jsx'
 import { quickExit } from './QuickExit.jsx'
@@ -17,10 +17,8 @@ const NAV_TOOLS = [
 ]
 
 export default function AppLayout() {
-  const { user, signOut, demo } = useAuth()
-  const nav = useNavigate()
+  const { demo } = useAuth()
   const location = useLocation()
-  const name = user?.user_metadata?.name || user?.email
 
   return (
     <div className="shell">
@@ -49,10 +47,6 @@ export default function AppLayout() {
         </nav>
         <div className="side-foot">
           <button className="btn-exit" onClick={quickExit}>Keluar cepat</button>
-          <div className="who">
-            <span title={name}>{name}</span>
-            <button onClick={async () => { await signOut(); nav('/') }}>Keluar akun</button>
-          </div>
         </div>
       </aside>
       <div className="main-wrap">
