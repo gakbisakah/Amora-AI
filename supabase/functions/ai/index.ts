@@ -1,6 +1,6 @@
 // Supabase Edge Function (Deno) — Amora Realtime AI Gateway
 // Konfigurasi non-rahasia dibaca dari config.json; seluruh secret & daftar model dibaca dari Deno.env (.env / Supabase Secrets).
-import config from '../../../config.json' with { type: 'json' }
+import config from './config.json' with { type: 'json' }
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
