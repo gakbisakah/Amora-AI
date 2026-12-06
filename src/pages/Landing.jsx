@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import Logo from '../components/Logo.jsx'
 import Dropzone from '../components/Dropzone.jsx'
 import { sha256File } from '../lib/crypto.js'
 import { AuthPanel } from './Auth.jsx'
@@ -82,21 +81,6 @@ export default function Landing() {
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
-      {/* Floating Header (disembunyikan pada slide terakhir full-bleed Auth) */}
-      {active < total - 1 && (
-        <header className="top deck-top">
-          <div className="top-inner">
-            <Logo />
-            <nav>
-              <button type="button" className="nav-text nav-btn" onClick={() => goTo(1)}>Layanan Publik</button>
-              <button type="button" className="nav-text nav-btn" onClick={() => goTo(2)}>Arsitektur</button>
-              <button type="button" className="ghost" onClick={() => openAuthSlide('login')}>Masuk</button>
-              <button type="button" className="btn" onClick={() => openAuthSlide('register')}>Buat akun</button>
-            </nav>
-          </div>
-        </header>
-      )}
-
       {/* Active Slide Stage */}
       <div
         key={active}

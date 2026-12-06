@@ -2563,7 +2563,7 @@ label.full textarea {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding-top: 4.5rem;
+  padding-top: 2rem;
   padding-bottom: 3rem;
   overflow-y: auto;
 }
