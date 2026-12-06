@@ -23,7 +23,8 @@ export default function Hud() {
   return (
     <>
       <div className="page-head">
-        <h1>HUD saat diteror</h1>
+        <span className="kicker">Pendampingan Situasi Krisis</span>
+        <h1>Respon Darurat</h1>
         <p className="sub">Tempel pesan ancaman pelaku. Jangan transfer uang dan jangan menghapus percakapan asli.</p>
       </div>
 

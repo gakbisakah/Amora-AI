@@ -1,4 +1,4 @@
-import { NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth.jsx'
 import Logo from './Logo.jsx'
 import { quickExit } from './QuickExit.jsx'
@@ -19,6 +19,7 @@ const NAV_TOOLS = [
 export default function AppLayout() {
   const { user, signOut, demo } = useAuth()
   const nav = useNavigate()
+  const location = useLocation()
   const name = user?.user_metadata?.name || user?.email
 
   return (
@@ -26,6 +27,7 @@ export default function AppLayout() {
       <aside className="side">
         <div className="side-brand">
           <Logo light />
+          <span className="side-status">Lokal</span>
         </div>
         <nav aria-label="Menu utama">
           <div className="nav-group">
@@ -53,17 +55,21 @@ export default function AppLayout() {
           </div>
         </div>
       </aside>
-      <main className="main">
-        {demo && (
-          <div className="banner">
-            Mode demo aktif: data hanya tersimpan di peramban ini. Hubungkan Supabase untuk penyimpanan akun penuh.
+      <div className="main-wrap">
+        <main className="main">
+          {demo && (
+            <div className="banner">
+              Mode tamu/demo aktif: metadata tersimpan lokal di peramban ini. Berkas bukti asli tidak pernah diunggah.
+            </div>
+          )}
+          <div key={location.pathname} className="anim-enter">
+            <Outlet />
           </div>
-        )}
-        <Outlet />
-        <p className="legal">
-          Amora adalah alat preservasi bukti pra-forensik untuk membuktikan integritas dan waktu keberadaan berkas, bukan pengganti pemeriksaan laboratorium forensik digital resmi Polri.
-        </p>
-      </main>
+          <p className="legal">
+            Amora adalah alat preservasi bukti pra-forensik untuk membuktikan integritas dan waktu keberadaan berkas, bukan pengganti pemeriksaan laboratorium forensik digital resmi Polri.
+          </p>
+        </main>
+      </div>
     </div>
   )
 }

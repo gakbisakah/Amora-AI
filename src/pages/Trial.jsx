@@ -24,7 +24,8 @@ export default function Trial() {
   return (
     <>
       <div className="page-head">
-        <h1>Simulasi uji sidang</h1>
+        <span className="kicker">Evaluasi Kelengkapan Pembuktian</span>
+        <h1>Simulasi Sidang</h1>
         <p className="sub">
           Penguji skeptis memetakan potensi keberatan terhadap bukti Anda, lalu menyusun skor kesiapan dan langkah tambalan paling mendesak.
         </p>

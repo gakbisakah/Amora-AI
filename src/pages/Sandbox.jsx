@@ -23,7 +23,8 @@ export default function Sandbox() {
   return (
     <>
       <div className="page-head">
-        <h1>Sandbox forensik</h1>
+        <span className="kicker">Verifikasi Kronologi &amp; Merkle Root</span>
+        <h1>Audit Forensik</h1>
         <p className="sub">
           Menjalankan skrip Python untuk menghitung Merkle root, mendeteksi inkonsistensi kronologi, dan pola waktu teror. Hanya hash dan cap waktu yang diproses.
         </p>

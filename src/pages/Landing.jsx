@@ -5,62 +5,6 @@ import Dropzone from '../components/Dropzone.jsx'
 import { sha256File } from '../lib/crypto.js'
 import { useAuth } from '../lib/auth.jsx'
 
-const LAYERS = [
-  [
-    'T0 · Integritas di Perangkat',
-    'Sidik jari kriptografis lokal',
-    'SHA-256 dihitung di peramban lewat Web Crypto API, lalu ditandatangani ECDSA P-256. Berkas sensitif warga tidak pernah diunggah ke server mana pun.',
-  ],
-  [
-    'T1 · Standarisasi Berkas Publik',
-    'Manifes & laporan pra-forensik PDF',
-    'Menghasilkan paket lampiran terstandar untuk mempercepat triase petugas SPKT Polri, UPTD PPA (SAPA 129), Komdigi, dan pendamping LBH.',
-  ],
-  [
-    'T2 · Akuntabilitas Anti-Manipulasi',
-    'Segel waktu terbuka & verifikator publik',
-    'Hash disegel ke OpenTimestamps Bitcoin sehingga pelapor maupun penyidik dapat memverifikasi secara transparan bahwa barang bukti tidak pernah diubah.',
-  ],
-]
-
-const TOOLS = [
-  [
-    '01',
-    'Pemburu Takedown & Kanal Publik',
-    'Agen penjelajah web real-time (browser_search → skema ketat) menelusuri formulir penghapusan konten intim (NCII) yang aktif hari ini serta portal layanan publik RI (Komdigi, SAPA 129, StopNCII).',
-  ],
-  [
-    '02',
-    'HUD Darurat saat Diteror',
-    'Memetakan taktik pemerasan pelaku, rujukan pasal UU TPKS & UU ITE yang relevan, serta tiga draf balasan aman untuk mengulur waktu selagi bukti diamankan.',
-  ],
-  [
-    '03',
-    'Sandbox Audit Forensik',
-    'Menjalankan skrip Python terverifikasi untuk menghitung Merkle root kumpulan bukti dan mendeteksi celah kronologi tanpa pernah mengirim nama atau isi berkas.',
-  ],
-  [
-    '04',
-    'Simulasi Kesiapan Uji Sidang',
-    'Menguji kelengkapan paket bukti sebelum diserahkan ke layanan publik hukum, menghasilkan skor kesiapan pembuktian dan daftar tambalan paling mendesak.',
-  ],
-]
-
-const GOVERNANCE_PILLARS = [
-  [
-    'Efisiensi Pelayanan Publik',
-    'Memangkas hambatan pelaporan kasus KBGO akibat tangkapan layar terkompresi, URL pelaku hilang, atau kronologi tercecer saat warga melapor ke UPTD PPA maupun Unit Siber.',
-  ],
-  [
-    'Transparansi & Akuntabilitas Bukti',
-    'Portal Verifikator terbuka memastikan keutuhan barang bukti sejak menit pertama diamankan—mendukung tata kelola penanganan perkara yang bersih dan bebas manipulasi.',
-  ],
-  [
-    'Akses Keadilan Inklusif (SDG 16.3)',
-    'Dapat diakses langsung melalui Mode Tamu tanpa hambatan registrasi rumit, melindungi privasi korban sekaligus memperkuat kualitas laporan resmi.',
-  ],
-]
-
 export default function Landing() {
   const [h, setH] = useState(null)
   const [copied, setCopied] = useState(false)
@@ -85,8 +29,8 @@ export default function Landing() {
         <div className="top-inner">
           <Logo />
           <nav>
-            <a href="#cara" className="nav-text">Arsitektur</a>
-            <a href="#publik" className="nav-text">Layanan Publik</a>
+            <a href="#arsitektur" className="nav-text">Arsitektur</a>
+            <a href="#layanan" className="nav-text">Layanan Publik</a>
             <button onClick={handleGuestLogin} className="btn-soft">Mode Tamu</button>
             <Link to="/masuk" className="ghost">Masuk</Link>
             <Link to="/daftar" className="btn">Buat akun</Link>
@@ -96,130 +40,188 @@ export default function Landing() {
 
       <section className="container">
         <div className="hero">
-          <div>
-            <span className="kicker">Inovasi Layanan Publik Pra-Forensik · SDG 16 Akses Keadilan</span>
-            <h1>Jembatan bukti digital yang utuh antara warga dan layanan hukum publik.</h1>
+          <div className="anim-enter">
+            <div className="live-pill">
+              <span className="live-dot" aria-hidden="true" />
+              <span>100% Lokal di Peramban · Nol Unggahan Berkas</span>
+            </div>
+            <h1>
+              Jembatan bukti digital yang <em>utuh</em> antara warga dan layanan hukum.
+            </h1>
             <p className="lead">
-              Amora membantu korban kekerasan berbasis gender online (KBGO) menyegel bukti secara kriptografis langsung di peramban, menelusuri kanal takedown resmi secara real-time, dan menyiapkan paket pelaporan terstandar bagi UPTD PPA, Komdigi, LBH, serta Unit Siber Polri—tanpa pernah mengunggah berkas asli.
+              Amora menyegel tangkapan layar, video, dan percakapan ancaman secara kriptografis langsung di perangkat Anda, menelusuri kanal takedown resmi secara real-time, lalu merapikan lampiran pelaporan untuk UPTD PPA, Komdigi, LBH, dan Unit Siber Polri.
             </p>
             <div className="row">
-              <button onClick={handleGuestLogin} className="btn lg">Buka Ruang Kerja (Mode Tamu)</button>
+              <button onClick={handleGuestLogin} className="btn lg">Buka Ruang Kerja</button>
               <Link to="/masuk" className="ghost lg">Masuk dengan Akun</Link>
             </div>
             <div className="trust-strip">
-              <span>100% proses di peramban</span>
               <span>SHA-256 &amp; ECDSA P-256</span>
-              <span>Siap lampir ke UPTD PPA / Komdigi / Polri</span>
+              <span>Segel Waktu OpenTimestamps</span>
+              <span>Verifikator Terbuka Anti-Manipulasi</span>
             </div>
           </div>
 
-          <div className="card live">
-            <div className="live-head">
-              <h3>Uji sidik jari bukti sekarang, tanpa akun</h3>
-              <p>Buktikan bagaimana integritas berkas dikunci secara lokal sebelum diserahkan ke petugas layanan publik.</p>
-            </div>
-            <Dropzone
-              multiple={false}
-              label="Letakkan satu berkas bukti di sini"
-              hint="Hash SHA-256 dihitung di peramban Anda. Berkas tidak pernah dikirim ke server."
-              onFiles={async ([f]) => {
-                setCopied(false)
-                setH({ name: f.name, hash: await sha256File(f) })
-              }}
-            />
-            {h && (
-              <div className="hashout">
-                <div className="hashout-top">
-                  <small><strong>{h.name}</strong></small>
-                  <button type="button" className="ghost sm" onClick={copyHash}>
-                    {copied ? 'Tersalin' : 'Salin hash'}
-                  </button>
-                </div>
-                <code>{h.hash}</code>
-                <small>Ubah satu bit saja pada berkas, dan seluruh hash ini berubah—menjamin akuntabilitas barang bukti.</small>
+          <div className="live-window anim-enter delay-1">
+            <div className="window-chrome">
+              <div className="window-dots" aria-hidden="true">
+                <span /><span /><span />
               </div>
-            )}
+              <span className="window-title">local-sha256-verifier · offline</span>
+            </div>
+            <div className="live-body">
+              <div className="live-head">
+                <h3>Uji sidik jari bukti sekarang, tanpa akun</h3>
+                <p>Seret satu berkas untuk melihat bagaimana integritasnya dikunci sebelum diserahkan ke petugas.</p>
+              </div>
+              <Dropzone
+                multiple={false}
+                label="Letakkan satu berkas bukti di sini"
+                hint="Dihitung langsung di peramban. Berkas asli tidak pernah keluar dari perangkat."
+                onFiles={async ([f]) => {
+                  setCopied(false)
+                  setH({ name: f.name, hash: await sha256File(f) })
+                }}
+              />
+              {h && (
+                <div className="hashout">
+                  <div className="hashout-top">
+                    <small><strong>{h.name}</strong></small>
+                    <button type="button" className="ghost sm" onClick={copyHash}>
+                      {copied ? 'Tersalin' : 'Salin hash'}
+                    </button>
+                  </div>
+                  <code>{h.hash}</code>
+                  <small>Satu bit saja berubah pada berkas, seluruh hash ini langsung berbeda.</small>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </section>
 
-      <section id="publik" className="sec">
+      {/* Bento Showcase — Arsitektur & Layanan Publik */}
+      <section id="arsitektur" className="bento-sec">
         <div className="container">
-          <div className="sec-head">
-            <span className="kicker">Smart Governance &amp; Public Service · SDG 16</span>
-            <h2>Memperkuat transparansi dan efisiensi pelaporan publik</h2>
+          <div className="sec-head anim-enter">
+            <span className="kicker">Arsitektur &amp; Akuntabilitas</span>
+            <h2>Dirancang sebagai <em>standar bukti awal</em>, bukan sekadar catatan biasa.</h2>
+            <p>Menyatukan preservasi kriptografis lokal dengan navigasi kanal layanan publik resmi dalam satu alur kerja yang tenang.</p>
+          </div>
+
+          <div id="layanan" className="bento-grid">
+            {/* Wide Bento Card: 3-Layer Cryptographic Chain */}
+            <article className="bento-card bento-span-7 anim-enter">
+              <div>
+                <span className="kicker">Rantai Integritas T0 → T2</span>
+                <h3>Tiga lapis perlindungan yang dapat diverifikasi silang</h3>
+                <p className="sub">
+                  Pelapor, pendamping hukum, hingga penyidik dapat memastikan berkas tetap utuh sejak menit pertama diamankan.
+                </p>
+              </div>
+              <div className="chain-track">
+                <div className="chain-node">
+                  <span className="layer-num">T0 · Lokal</span>
+                  <strong>SHA-256 + ECDSA</strong>
+                  <p>Sidik jari &amp; tanda tangan dibuat di peramban via Web Crypto API.</p>
+                </div>
+                <div className="chain-node">
+                  <span className="layer-num">T1 · Berkas</span>
+                  <strong>Manifes &amp; PDF</strong>
+                  <p>Paket lampiran resmi siap serah ke petugas layanan publik.</p>
+                </div>
+                <div className="chain-node">
+                  <span className="layer-num">T2 · Terbuka</span>
+                  <strong>OpenTimestamps</strong>
+                  <p>Bukti waktu independen pada jaringan Bitcoin tanpa server pusat.</p>
+                </div>
+              </div>
+            </article>
+
+            {/* Dark Bento Card: Public Service Alignment */}
+            <article className="bento-card dark bento-span-5 anim-enter delay-1">
+              <div>
+                <span className="kicker kicker-light">Pelayanan Publik · Akses Keadilan</span>
+                <h3>Memangkas hambatan birokrasi pelaporan warga</h3>
+                <p>
+                  Laporan siber sering tertunda karena tangkapan layar terkompresi atau URL pelaku hilang. Amora menyusun paket bukti pra-forensik yang langsung siap ditriase petugas.
+                </p>
+              </div>
+              <div className="agency-chips">
+                <span className="agency-chip">UPTD PPA / SAPA 129</span>
+                <span className="agency-chip">Aduan Konten Komdigi</span>
+                <span className="agency-chip">Unit Siber Polri</span>
+                <span className="agency-chip">LBH &amp; Pendamping</span>
+                <span className="agency-chip">StopNCII.org</span>
+              </div>
+            </article>
+
+            {/* Feature Bento 1: Jalur Takedown */}
+            <article className="bento-card tinted bento-span-4 anim-enter">
+              <div>
+                <span className="kicker">01 · Jalur Takedown</span>
+                <h3>Pelacak penghapusan konten real-time</h3>
+                <p className="sub">
+                  Menelusuri pusat bantuan resmi platform &amp; portal layanan publik yang aktif hari ini, lalu memetakannya ke daftar periksa interaktif.
+                </p>
+              </div>
+              <div className="mini-preview">
+                <div className="mini-check done"><span>1. Kunci hash di Brankas</span><span>Selesai</span></div>
+                <div className="mini-check done"><span>2. Proteksi hash StopNCII</span><span>Aktif</span></div>
+                <div className="mini-check"><span>3. Ajukan tiket Aduan Konten RI</span><span>Siap</span></div>
+              </div>
+            </article>
+
+            {/* Feature Bento 2: Respon Darurat */}
+            <article className="bento-card bento-span-4 anim-enter delay-1">
+              <div>
+                <span className="kicker">02 · Respon Darurat</span>
+                <h3>Tenang saat menghadapi pemerasan</h3>
+                <p className="sub">
+                  Memetakan taktik tekanan pelaku, rujukan pasal UU TPKS &amp; UU ITE, serta tiga balasan aman untuk mengulur waktu tanpa memprovokasi.
+                </p>
+              </div>
+              <div className="mini-preview">
+                <div className="mini-check"><strong>Indikasi Delik</strong><span className="tag">UU TPKS Ps. 14</span></div>
+                <div className="mini-check"><span>3 draf balasan pengulur waktu siap salin</span></div>
+              </div>
+            </article>
+
+            {/* Feature Bento 3: Audit Forensik & Simulasi Sidang */}
+            <article className="bento-card bento-span-4 anim-enter delay-2">
+              <div>
+                <span className="kicker">03 · Audit &amp; Simulasi</span>
+                <h3>Merkle root &amp; uji kesiapan sidang</h3>
+                <p className="sub">
+                  Menghitung Merkle root kronologi tanpa mengirim isi berkas, lalu memetakan celah bukti sebelum laporan diserahkan.
+                </p>
+              </div>
+              <div className="mini-term">
+                <span>$ merkle_audit --no-pii</span><br />
+                root: 9f4c8a...d21e [verified]<br />
+                kesiapan: 84% · 1 tambalan mendesak
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section className="container">
+        <div className="safety-banner anim-enter">
+          <div>
+            <h2>Keselamatan Anda tetap yang utama.</h2>
             <p>
-              Banyak pengaduan siber terhambat karena bukti digital rusak saat dikirim ulang atau tautan pelaporan tidak lagi aktif. Amora menjembatani kesiapan warga dengan kebutuhan verifikasi institusi publik.
+              Tombol “Keluar cepat” tersedia di setiap halaman. Tekan <kbd>Esc</kbd> dua kali kapan saja untuk menghapus data sesi dan langsung kembali ke halaman utama.
             </p>
           </div>
-          <div className="grid3">
-            {GOVERNANCE_PILLARS.map(([title, desc], i) => (
-              <article key={title} className="card layer-card">
-                <span className="layer-num">SDG 16 · 0{i + 1}</span>
-                <h3>{title}</h3>
-                <p>{desc}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section id="cara" className="sec">
-        <div className="container">
-          <div className="sec-head">
-            <span className="kicker">Arsitektur preservasi</span>
-            <h2>Tiga lapis akuntabilitas barang bukti</h2>
-            <p>Setiap berkas dilindungi dengan jejak matematis yang dapat diverifikasi silang oleh pelapor, pendamping hukum, dan penyidik.</p>
-          </div>
-          <div className="grid3">
-            {LAYERS.map(([code, title, desc]) => (
-              <article key={code} className="card layer-card">
-                <span className="layer-num">{code}</span>
-                <h3>{title}</h3>
-                <p>{desc}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="sec alt">
-        <div className="container">
-          <div className="sec-head">
-            <span className="kicker kicker-light">Empat modul pendampingan terpadu</span>
-            <h2>Dari penelusuran takedown real-time hingga kesiapan pelaporan resmi</h2>
-            <p>Menggabungkan penjelajahan web aktif, eksekusi kode terverifikasi, dan perlindungan privasi lokal.</p>
-          </div>
-          <div className="grid4">
-            {TOOLS.map(([num, title, desc]) => (
-              <article key={num} className="plain">
-                <span className="plain-num">{num}</span>
-                <h3>{title}</h3>
-                <p>{desc}</p>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="sec safe">
-        <div className="container">
-          <div className="safe-box">
-            <div>
-              <h2>Dirancang dengan keselamatan korban sebagai prioritas</h2>
-              <p>
-                Tombol “Keluar cepat” tersedia di setiap halaman. Tekan <kbd>Esc</kbd> dua kali kapan saja untuk membersihkan data sesi dan langsung kembali ke halaman utama.
-              </p>
-            </div>
-            <button onClick={handleGuestLogin} className="btn">Mulai amankan bukti</button>
-          </div>
+          <button onClick={handleGuestLogin} className="btn lg">Mulai Amankan Bukti</button>
         </div>
       </section>
 
       <footer className="foot">
         <div className="container">
           <p>
-            Amora adalah inovasi warga (civic tech) preservasi bukti pra-forensik yang mendukung SDG 16 (Perdamaian, Keadilan, dan Kelembagaan yang Tangguh) untuk membuktikan integritas serta waktu keberadaan berkas sebelum pelaporan resmi. Bukan pengganti pemeriksaan laboratorium forensik digital resmi Polri. Jika Anda berada dalam bahaya fisik, segera hubungi 112 / SAPA 129.
+            Amora adalah instrumen warga (civic tech) preservasi bukti pra-forensik untuk membuktikan integritas dan waktu keberadaan berkas sebelum pelaporan resmi. Bukan pengganti pemeriksaan laboratorium forensik digital resmi Polri. Jika Anda dalam bahaya fisik, segera hubungi 112 atau SAPA 129.
           </p>
         </div>
       </footer>

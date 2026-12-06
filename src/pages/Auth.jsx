@@ -39,8 +39,10 @@ function Form({ register }) {
     <div className="auth">
       <div className="auth-art">
         <Logo light />
-        <div className="auth-art-body">
-          <h2>Berkas Anda tetap milik Anda.</h2>
+        <div className="auth-art-body anim-enter">
+          <h2>
+            Berkas Anda tetap <em>milik Anda</em> sepenuhnya.
+          </h2>
           <p>
             Hash, tanda tangan, dan segel waktu dibuat langsung di perangkat Anda. Server hanya menyimpan metadata, tidak pernah berkas aslinya.
           </p>

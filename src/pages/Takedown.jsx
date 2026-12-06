@@ -116,10 +116,10 @@ export default function Takedown() {
   return (
     <>
       <div className="page-head">
-        <span className="kicker">Agen Penjelajah Web Real-Time · SDG 16 Layanan Publik</span>
-        <h1>Pemburu Takedown &amp; Kanal Publik</h1>
+        <span className="kicker">Penelusuran Kebijakan Real-Time &amp; Layanan Publik</span>
+        <h1>Jalur Takedown</h1>
         <p className="sub">
-          Menelusuri pusat bantuan resmi platform dan kanal layanan publik Indonesia yang aktif saat ini menggunakan penjelajahan web langsung (<code>browser_search</code>), lalu memetakannya ke pelacak tindakan terstruktur.
+          Menelusuri pusat bantuan resmi platform dan kanal layanan publik Indonesia yang aktif saat ini menggunakan penjelajahan web langsung, lalu memetakannya ke pelacak tindakan terstruktur.
         </p>
       </div>
 
