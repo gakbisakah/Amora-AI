@@ -1,13 +1,17 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { listEvidence } from '../lib/store.js'
+import { listEvidence, subscribeEvidence } from '../lib/store.js'
 import { useAuth } from '../lib/auth.jsx'
 
 export default function Dashboard() {
   const { user } = useAuth()
   const [items, setItems] = useState([])
 
-  useEffect(() => { listEvidence().then(setItems) }, [])
+  useEffect(() => {
+    const load = () => listEvidence().then(setItems)
+    load()
+    return subscribeEvidence(load)
+  }, [])
 
   const anchored = items.filter((i) => i.ots).length
 

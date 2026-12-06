@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useState } from 'react'
+import config from '../../config.json'
 import { supabase } from './supabase.js'
 
+const GUEST_KEY = config.storageKeys.guestUser
 const Ctx = createContext(null)
 export const useAuth = () => useContext(Ctx)
 
@@ -9,7 +11,7 @@ export function AuthProvider({ children }) {
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    const saved = JSON.parse(localStorage.getItem('sa_user') || 'null')
+    const saved = JSON.parse(localStorage.getItem(GUEST_KEY) || 'null')
     if (saved) {
       setUser(saved)
       setReady(true)
@@ -29,7 +31,7 @@ export function AuthProvider({ children }) {
       if (s?.user) {
         setUser(s.user)
       } else {
-        const local = JSON.parse(localStorage.getItem('sa_user') || 'null')
+        const local = JSON.parse(localStorage.getItem(GUEST_KEY) || 'null')
         setUser(local)
       }
     })
@@ -42,7 +44,7 @@ export function AuthProvider({ children }) {
       email: email || 'tamu@armora.ai',
       user_metadata: { name: name || (email ? email.split('@')[0] : 'Tamu (Tanpa Akun)') }
     }
-    localStorage.setItem('sa_user', JSON.stringify(u))
+    localStorage.setItem(GUEST_KEY, JSON.stringify(u))
     setUser(u)
     return u
   }
@@ -50,7 +52,7 @@ export function AuthProvider({ children }) {
   const value = {
     user,
     ready,
-    demo: !supabase || !!localStorage.getItem('sa_user'),
+    demo: !supabase || !!localStorage.getItem(GUEST_KEY),
     signInAsGuest(name) {
       return demoLogin('tamu@armora.ai', name || 'Tamu (Tanpa Akun)')
     },
@@ -78,7 +80,7 @@ export function AuthProvider({ children }) {
       if (supabase) {
         try { await supabase.auth.signOut() } catch (e) { /* ignore */ }
       }
-      localStorage.removeItem('sa_user')
+      localStorage.removeItem(GUEST_KEY)
       setUser(null)
     },
   }

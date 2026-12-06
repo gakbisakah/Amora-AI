@@ -1,4 +1,6 @@
-// Memanggil /api/ai (Vercel Function / Vite Middleware). Jika tidak tersedia → data simulasi agar prototipe tetap hidup.
+// Klien AI Realtime: otomatis menghubungkan ke Supabase Edge Function (jika aktif) atau /api/ai (Vercel/Vite) sesuai config.json.
+import config from '../../config.json'
+
 const MOCK = {
   hud: () => ({
     tactics: [
@@ -56,21 +58,21 @@ const MOCK = {
       {
         name: 'StopNCII.org (Pencegahan Penyebaran Hash)',
         category: 'proteksi_hash',
-        url: 'https://stopncii.org',
+        url: config.publicChannels.stopNcii,
         status_note: 'Aktif global (Meta, TikTok, X, Reddit, dll.)',
         purpose: 'Membuat sidik jari hash di perangkat untuk memblokir unggahan ulang tanpa mengunggah berkas asli.',
       },
       {
         name: 'SAPA 129 — KemenPPPA / UPTD PPA',
         category: 'publik_ri',
-        url: 'https://sapakemenpppa.id',
+        url: config.publicChannels.sapa129,
         status_note: 'Hotline publik 129 / WA 08111-129-129',
         purpose: 'Layanan publik pendampingan hukum, psikologis, dan rujukan resmi korban KBGO.',
       },
       {
         name: 'Aduan Konten Komdigi RI',
         category: 'publik_ri',
-        url: 'https://aduankonten.id',
+        url: config.publicChannels.komdigi,
         status_note: 'Portal resmi pemerintah RI',
         purpose: 'Permohonan pemutusan akses (takedown) situs/tautan melanggar UU TPKS & UU ITE di Indonesia.',
       },
@@ -105,7 +107,7 @@ const MOCK = {
         phase: 'Pra-Pelaporan',
         title: 'Aktifkan blokir hash proaktif di StopNCII',
         instruction: 'Buat kasus di StopNCII.org langsung dari perangkat Anda agar platform mitra otomatis menolak penyebaran ulang berkas yang sama.',
-        target_url: 'https://stopncii.org',
+        target_url: config.publicChannels.stopNcii,
       },
       {
         order: 3,
@@ -119,14 +121,14 @@ const MOCK = {
         phase: 'Kanal Publik RI',
         title: 'Laporkan pemutusan akses ke Aduan Konten Komdigi',
         instruction: 'Jika pelaku menyebarkan tautan lintas situs atau grup terbuka, ajukan tiket aduan resmi dengan melampirkan tangkapan layar & hash.',
-        target_url: 'https://aduankonten.id',
+        target_url: config.publicChannels.komdigi,
       },
       {
         order: 5,
         phase: 'Kanal Publik RI',
         title: 'Hubungi SAPA 129 / UPTD PPA atau Unit Siber Polri',
         instruction: 'Bawa Laporan PDF Pra-Forensik dan Manifes JSON Amora untuk mempercepat verifikasi petugas layanan publik tanpa mengulang kronologi dari nol.',
-        target_url: 'https://sapakemenpppa.id',
+        target_url: config.publicChannels.sapa129,
       },
     ],
     account_intel: {
@@ -140,9 +142,9 @@ const MOCK = {
         'Catatan sumber terbuka bersifat indikatif untuk kesiapan pelaporan resmi dan tetap menjunjung asas praduga tak bersalah.',
     },
     sources: [
-      { title: 'StopNCII.org — Non-Consensual Intimate Image Protection', url: 'https://stopncii.org' },
-      { title: 'Portal Layanan Publik Aduan Konten Komdigi RI', url: 'https://aduankonten.id' },
-      { title: 'Layanan SAPA 129 Kementerian PPPA', url: 'https://sapakemenpppa.id' },
+      { title: 'StopNCII.org — Non-Consensual Intimate Image Protection', url: config.publicChannels.stopNcii },
+      { title: 'Portal Layanan Publik Aduan Konten Komdigi RI', url: config.publicChannels.komdigi },
+      { title: 'Layanan SAPA 129 Kementerian PPPA', url: config.publicChannels.sapa129 },
     ],
     pipeline: {
       step1_ms: 920,
@@ -154,18 +156,42 @@ const MOCK = {
   }),
 }
 
+function getEndpoints() {
+  const list = []
+  const supaUrl = import.meta.env.VITE_SUPABASE_URL || config.supabase.url
+  const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+  if (supaUrl && anonKey && config.supabase.edgeFunction.preferEdgeWhenAuthed) {
+    list.push({
+      url: `${supaUrl}/functions/v1/${config.supabase.edgeFunction.name}`,
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: anonKey,
+        Authorization: `Bearer ${anonKey}`,
+      },
+    })
+  }
+  list.push({
+    url: config.api.localPath,
+    headers: { 'Content-Type': 'application/json' },
+  })
+  return list
+}
+
 export async function runAI(mode, body = {}) {
   const t0 = performance.now()
-  try {
-    const r = await fetch('/api/ai', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode, ...body }),
-    })
-    if (!r.ok) throw new Error(String(r.status))
-    return await r.json()
-  } catch {
-    const m = MOCK[mode](body)
-    return { ...m, demo: true, latency_ms: m.latency_ms ?? Math.round(performance.now() - t0) }
+  for (const ep of getEndpoints()) {
+    try {
+      const r = await fetch(ep.url, {
+        method: 'POST',
+        headers: ep.headers,
+        body: JSON.stringify({ mode, ...body }),
+      })
+      if (!r.ok) continue
+      return await r.json()
+    } catch {
+      // Lanjut ke endpoint berikutnya
+    }
   }
+  const m = MOCK[mode](body)
+  return { ...m, demo: true, latency_ms: m.latency_ms ?? Math.round(performance.now() - t0) }
 }

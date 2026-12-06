@@ -1,15 +1,16 @@
 import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
+import config from '../../config.json'
 
 export function quickExit() {
   try { sessionStorage.clear() } catch {}
-  window.location.replace('/')
+  window.location.replace(config.app.quickExitPath)
 }
 
-// Tombol melayang + tekan Esc 2x (dalam 700 ms) di halaman selain landing page
+// Tombol melayang + tekan Esc 2x di halaman selain landing page
 export default function QuickExit() {
   const { pathname } = useLocation()
-  const isLanding = pathname === '/'
+  const isLanding = pathname === config.app.quickExitPath
   const last = useRef(0)
 
   useEffect(() => {
@@ -17,7 +18,7 @@ export default function QuickExit() {
     const onKey = (e) => {
       if (e.key !== 'Escape') return
       const now = Date.now()
-      if (now - last.current < 700) quickExit()
+      if (now - last.current < config.app.quickExitEscWindowMs) quickExit()
       last.current = now
     }
     window.addEventListener('keydown', onKey)

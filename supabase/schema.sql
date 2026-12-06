@@ -1,4 +1,4 @@
--- Skema Database Amora (Supabase PostgreSQL + Row Level Security)
+-- Skema Database Amora (Supabase PostgreSQL + Row Level Security + Realtime Publication)
 -- Hanya METADATA bukti & pelacak pelaporan yang disimpan; berkas asli tidak pernah diunggah.
 
 create table if not exists public.evidence (
@@ -38,3 +38,24 @@ drop policy if exists "own takedown rows" on public.takedown_cases;
 create policy "own takedown rows" on public.takedown_cases for all
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
+
+-- Aktifkan 100% Supabase Realtime (postgres_changes) untuk kedua tabel secara idempoten
+alter table public.evidence replica identity full;
+alter table public.takedown_cases replica identity full;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'evidence'
+  ) then
+    alter publication supabase_realtime add table public.evidence;
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'takedown_cases'
+  ) then
+    alter publication supabase_realtime add table public.takedown_cases;
+  end if;
+end $$;

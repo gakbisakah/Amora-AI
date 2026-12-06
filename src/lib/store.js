@@ -1,13 +1,44 @@
+import config from '../../config.json'
 import { supabase } from './supabase.js'
 
-const KEY = 'amora_ai_evidence'
-const TD_KEY = 'amora_ai_takedown_cases'
+const KEY = config.storageKeys.evidence
+const TD_KEY = config.storageKeys.takedownCases
+const GUEST_KEY = config.storageKeys.guestUser
+const TBL_EVIDENCE = config.supabase.tables.evidence
+const TBL_TAKEDOWN = config.supabase.tables.takedownCases
 
 const local = () => JSON.parse(localStorage.getItem(KEY) || '[]')
 const localTd = () => JSON.parse(localStorage.getItem(TD_KEY) || '[]')
 
+// Pub/Sub lokal + BroadcastChannel antar-tab untuk sinkronisasi 100% realtime di mode tamu maupun cloud
+const listeners = { evidence: new Set(), takedown: new Set() }
+let bc = null
+try {
+  if (typeof BroadcastChannel !== 'undefined') {
+    bc = new BroadcastChannel(config.supabase.realtime.broadcastChannel)
+    bc.onmessage = (ev) => {
+      const topic = ev.data?.topic
+      if (topic && listeners[topic]) {
+        listeners[topic].forEach((fn) => fn())
+      }
+    }
+  }
+} catch {}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === KEY) listeners.evidence.forEach((fn) => fn())
+    if (e.key === TD_KEY) listeners.takedown.forEach((fn) => fn())
+  })
+}
+
+function notify(topic) {
+  listeners[topic]?.forEach((fn) => fn())
+  try { bc?.postMessage({ topic, ts: Date.now() }) } catch {}
+}
+
 async function getCloudUser() {
-  if (!supabase || localStorage.getItem('sa_user')) return null
+  if (!supabase || localStorage.getItem(GUEST_KEY)) return null
   const { data } = await supabase.auth.getUser()
   return data?.user || null
 }
@@ -16,7 +47,7 @@ async function getCloudUser() {
 export async function listEvidence() {
   const user = await getCloudUser()
   if (user) {
-    const { data } = await supabase.from('evidence').select('*').order('captured_at', { ascending: false })
+    const { data } = await supabase.from(TBL_EVIDENCE).select('*').order('captured_at', { ascending: false })
     return data || []
   }
   return local()
@@ -25,38 +56,44 @@ export async function listEvidence() {
 export async function addEvidence(r) {
   const user = await getCloudUser()
   if (user) {
-    const { data, error } = await supabase.from('evidence').insert({ ...r, user_id: user.id }).select().single()
+    const { data, error } = await supabase.from(TBL_EVIDENCE).insert({ ...r, user_id: user.id }).select().single()
     if (error) throw error
+    notify('evidence')
     return data
   }
   const rec = { id: crypto.randomUUID(), ...r }
   localStorage.setItem(KEY, JSON.stringify([rec, ...local()]))
+  notify('evidence')
   return rec
 }
 
 export async function patchEvidence(id, patch) {
   const user = await getCloudUser()
   if (user) {
-    await supabase.from('evidence').update(patch).eq('id', id)
+    await supabase.from(TBL_EVIDENCE).update(patch).eq('id', id)
+    notify('evidence')
     return
   }
   localStorage.setItem(KEY, JSON.stringify(local().map((e) => (e.id === id ? { ...e, ...patch } : e))))
+  notify('evidence')
 }
 
 export async function removeEvidence(id) {
   const user = await getCloudUser()
   if (user) {
-    await supabase.from('evidence').delete().eq('id', id)
+    await supabase.from(TBL_EVIDENCE).delete().eq('id', id)
+    notify('evidence')
     return
   }
   localStorage.setItem(KEY, JSON.stringify(local().filter((e) => e.id !== id)))
+  notify('evidence')
 }
 
-// Pelacak kasus takedown & pelaporan layanan publik (SDG 16)
+// Pelacak kasus takedown & pelaporan layanan publik
 export async function listTakedownCases() {
   const user = await getCloudUser()
   if (user) {
-    const { data } = await supabase.from('takedown_cases').select('*').order('created_at', { ascending: false })
+    const { data } = await supabase.from(TBL_TAKEDOWN).select('*').order('created_at', { ascending: false })
     return data || []
   }
   return localTd()
@@ -73,32 +110,68 @@ export async function saveTakedownCase(entry) {
   const user = await getCloudUser()
   if (user) {
     const { data, error } = await supabase
-      .from('takedown_cases')
+      .from(TBL_TAKEDOWN)
       .insert({ ...recPayload, user_id: user.id })
       .select()
       .single()
     if (error) throw error
+    notify('takedown')
     return data
   }
   const rec = { id: crypto.randomUUID(), ...recPayload }
   localStorage.setItem(TD_KEY, JSON.stringify([rec, ...localTd()]))
+  notify('takedown')
   return rec
 }
 
 export async function patchTakedownCase(id, patch) {
   const user = await getCloudUser()
   if (user) {
-    await supabase.from('takedown_cases').update(patch).eq('id', id)
+    await supabase.from(TBL_TAKEDOWN).update(patch).eq('id', id)
+    notify('takedown')
     return
   }
   localStorage.setItem(TD_KEY, JSON.stringify(localTd().map((c) => (c.id === id ? { ...c, ...patch } : c))))
+  notify('takedown')
 }
 
 export async function removeTakedownCase(id) {
   const user = await getCloudUser()
   if (user) {
-    await supabase.from('takedown_cases').delete().eq('id', id)
+    await supabase.from(TBL_TAKEDOWN).delete().eq('id', id)
+    notify('takedown')
     return
   }
   localStorage.setItem(TD_KEY, JSON.stringify(localTd().filter((c) => c.id !== id)))
+  notify('takedown')
+}
+
+// Langganan 100% Realtime (Supabase postgres_changes + sinkronisasi lintas-tab)
+function createRealtimeSub(topic, tableName, onChange) {
+  listeners[topic].add(onChange)
+  let channel = null
+
+  if (supabase && config.supabase.realtime.enabled) {
+    channel = supabase
+      .channel(`${config.supabase.realtime.channel}-${tableName}-${Math.random().toString(36).slice(2, 8)}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: tableName }, () => {
+        onChange()
+      })
+      .subscribe()
+  }
+
+  return () => {
+    listeners[topic].delete(onChange)
+    if (channel && supabase) {
+      supabase.removeChannel(channel)
+    }
+  }
+}
+
+export function subscribeEvidence(onChange) {
+  return createRealtimeSub('evidence', TBL_EVIDENCE, onChange)
+}
+
+export function subscribeTakedownCases(onChange) {
+  return createRealtimeSub('takedown', TBL_TAKEDOWN, onChange)
 }

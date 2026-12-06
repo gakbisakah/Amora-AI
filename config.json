@@ -1,0 +1,57 @@
+{
+  "app": {
+    "name": "Amora",
+    "locale": "id-ID",
+    "quickExitPath": "/",
+    "quickExitEscWindowMs": 700
+  },
+  "supabase": {
+    "url": "https://rhupmtpoumuyqcaepwti.supabase.co",
+    "projectRef": "rhupmtpoumuyqcaepwti",
+    "tables": {
+      "evidence": "evidence",
+      "takedownCases": "takedown_cases"
+    },
+    "realtime": {
+      "enabled": true,
+      "channel": "amora-realtime-sync",
+      "broadcastChannel": "amora-local-sync"
+    },
+    "edgeFunction": {
+      "name": "ai",
+      "preferEdgeWhenAuthed": true
+    }
+  },
+  "api": {
+    "localPath": "/api/ai",
+    "groqBaseUrl": "https://api.groq.com/openai/v1",
+    "temperature": 0.2,
+    "timeoutMs": 22000,
+    "browserSearchTimeoutMs": 25000,
+    "browserReasoningEffort": "low",
+    "browserMaxCompletionTokens": 1800,
+    "qwenReasoningEffort": "none",
+    "qwenMaxCompletionTokens": 2000,
+    "roles": {
+      "hud": "openai/gpt-oss-20b",
+      "safeguard": "openai/gpt-oss-safeguard-20b",
+      "sandbox": "openai/gpt-oss-20b",
+      "trialPrimary": "openai/gpt-oss-120b",
+      "trialSafeguard": "openai/gpt-oss-safeguard-20b",
+      "takedownSearch": "openai/gpt-oss-20b",
+      "takedownStruct": "openai/gpt-oss-20b",
+      "fallback": "qwen/qwen3.8-27b"
+    }
+  },
+  "storageKeys": {
+    "evidence": "amora_ai_evidence",
+    "takedownCases": "amora_ai_takedown_cases",
+    "guestUser": "sa_user"
+  },
+  "publicChannels": {
+    "stopNcii": "https://stopncii.org",
+    "komdigi": "https://aduankonten.id",
+    "sapa129": "https://sapakemenpppa.id",
+    "patroliSiber": "https://patrolisiber.id"
+  }
+}

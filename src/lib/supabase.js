@@ -1,4 +1,15 @@
 import { createClient } from '@supabase/supabase-js'
-const url = import.meta.env.VITE_SUPABASE_URL, key = import.meta.env.VITE_SUPABASE_ANON_KEY
-// null → mode demo (data di localStorage peramban)
-export const supabase = url && key ? createClient(url, key) : null
+import config from '../../config.json'
+
+const url = import.meta.env.VITE_SUPABASE_URL || config.supabase.url
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY
+
+// Konfigurasi URL diambil dari config.json; secret/anon key hanya dari .env
+export const supabase =
+  url && key
+    ? createClient(url, key, {
+        realtime: {
+          params: { eventsPerSecond: 10 },
+        },
+      })
+    : null

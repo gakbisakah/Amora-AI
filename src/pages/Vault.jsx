@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import Dropzone from '../components/Dropzone.jsx'
 import { sha256File, signEvidence, buildManifest, download, toB64 } from '../lib/crypto.js'
-import { addEvidence, listEvidence, patchEvidence, removeEvidence } from '../lib/store.js'
+import { addEvidence, listEvidence, patchEvidence, removeEvidence, subscribeEvidence } from '../lib/store.js'
 import { buildReport } from '../lib/pdf.js'
 import { stampHash } from '../lib/ots.js'
 
@@ -11,7 +11,10 @@ export default function Vault() {
   const [msg, setMsg] = useState('')
 
   const load = () => listEvidence().then(setItems)
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+    load()
+    return subscribeEvidence(load)
+  }, [])
 
   const secure = async (files) => {
     for (const f of files) {

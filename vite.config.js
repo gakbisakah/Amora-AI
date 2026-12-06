@@ -1,11 +1,14 @@
+import fs from 'node:fs'
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
+
+const appConfig = JSON.parse(fs.readFileSync(new URL('./config.json', import.meta.url), 'utf8'))
 
 function localApiMiddleware() {
   return {
     name: 'amora-local-api',
     configureServer(server) {
-      server.middlewares.use('/api/ai', async (req, res, next) => {
+      server.middlewares.use(appConfig.api.localPath, async (req, res, next) => {
         if (req.method !== 'POST') return next()
         try {
           const chunks = []

@@ -7,6 +7,8 @@ import {
   saveTakedownCase,
   patchTakedownCase,
   removeTakedownCase,
+  subscribeEvidence,
+  subscribeTakedownCases,
 } from '../lib/store.js'
 
 const PLATFORMS = [
@@ -46,11 +48,24 @@ export default function Takedown() {
   const [phaseIdx, setPhaseIdx] = useState(0)
 
   useEffect(() => {
-    listEvidence().then(setEvidence)
-    listTakedownCases().then((list) => {
-      setCases(list)
-      if (list.length > 0) setActiveCase(list[0])
-    })
+    const loadEv = () => listEvidence().then(setEvidence)
+    const loadCases = () =>
+      listTakedownCases().then((list) => {
+        setCases(list)
+        setActiveCase((prev) => {
+          if (!list.length) return null
+          if (!prev) return list[0]
+          return list.find((c) => c.id === prev.id) || list[0]
+        })
+      })
+    loadEv()
+    loadCases()
+    const unsubEv = subscribeEvidence(loadEv)
+    const unsubTd = subscribeTakedownCases(loadCases)
+    return () => {
+      unsubEv()
+      unsubTd()
+    }
   }, [])
 
   // Simulasi indikator progres visual 2-step selama menunggu respons agen
