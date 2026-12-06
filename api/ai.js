@@ -361,9 +361,7 @@ Aturan pemetaan:
     return {
       ...parsed,
       pipeline: {
-        step1_model: step1.model,
         step1_ms: step1.ms,
-        step2_model: step2.model,
         step2_ms: step2.ms,
         total_ms: step1.ms + step2.ms,
         tool_calls: step1.toolCallsCount,

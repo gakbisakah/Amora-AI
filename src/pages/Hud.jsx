@@ -53,7 +53,7 @@ export default function Hud() {
 
       {r && (
         <div className="hud">
-          <span className="badge">{r.latency_ms} ms{r.demo ? ' · simulasi' : ' · Groq'}</span>
+          <span className="badge">{r.latency_ms} ms{r.demo ? ' · simulasi' : ' · analisis langsung'}</span>
           <section className="card">
             <h3>Taktik pelaku</h3>
             {r.tactics.map((t) => (

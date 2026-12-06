@@ -82,7 +82,7 @@ export default function Trial() {
           </section>
 
           {r.demo && (
-            <p className="note">Hasil simulasi lokal. Hubungkan GROQ_API_KEY untuk analisis penuh.</p>
+            <p className="note">Hasil simulasi lokal. Aktifkan layanan analisis server untuk evaluasi penuh.</p>
           )}
         </div>
       )}

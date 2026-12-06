@@ -23,7 +23,7 @@ const MOCK = {
       'import hashlib\nhs = ' +
       JSON.stringify(evidence.map((e) => e.sha256)) +
       '\nlevel = [bytes.fromhex(h) for h in hs]\nwhile len(level) > 1:\n    if len(level) % 2: level.append(level[-1])\n    level = [hashlib.sha256(level[i]+level[i+1]).digest() for i in range(0, len(level), 2)]\nprint(level[0].hex() if level else None)',
-    output: 'Mode simulasi — hubungkan GROQ_API_KEY untuk eksekusi langsung di sandbox E2B.',
+    output: 'Mode simulasi — aktifkan layanan server untuk eksekusi Python langsung di sandbox.',
   }),
 
   trial: () => ({
@@ -145,9 +145,7 @@ const MOCK = {
       { title: 'Layanan SAPA 129 Kementerian PPPA', url: 'https://sapakemenpppa.id' },
     ],
     pipeline: {
-      step1_model: 'openai/gpt-oss-120b (simulasi)',
       step1_ms: 920,
-      step2_model: 'openai/gpt-oss-20b (simulasi)',
       step2_ms: 340,
       total_ms: 1260,
       tool_calls: 2,

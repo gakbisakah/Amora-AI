@@ -196,7 +196,7 @@ export default function Takedown() {
           <div className={`td-stage ${phaseIdx === 1 ? 'active' : ''}`}>
             <span className="layer-num">Tahap 02 · strict: true JSON Schema</span>
             <strong>Memetakan Pelacak Takedown Interaktif</strong>
-            <p>Menyusun daftar periksa langkah demi langkah yang tervalidasi skema ketat menggunakan openai/gpt-oss-20b.</p>
+            <p>Menyusun daftar periksa langkah demi langkah yang tervalidasi skema ketat secara otomatis.</p>
           </div>
         </div>
       )}
@@ -230,10 +230,10 @@ export default function Takedown() {
           <section className="card td-summary">
             <div className="td-telemetry">
               <span className="badge">
-                Step 1: {plan.pipeline?.step1_model || 'browser_search'} ({plan.pipeline?.step1_ms ?? 0} ms)
+                Tahap 1: Penjelajahan web ({plan.pipeline?.step1_ms ?? 0} ms)
               </span>
               <span className="badge">
-                Step 2: {plan.pipeline?.step2_model || 'strict-schema'} ({plan.pipeline?.step2_ms ?? 0} ms)
+                Tahap 2: Pemetaan terstruktur ({plan.pipeline?.step2_ms ?? 0} ms)
               </span>
               <span className="status-pill accent">
                 Diverifikasi {new Date(plan.pipeline?.verified_at || activeCase.created_at).toLocaleString('id-ID')}
