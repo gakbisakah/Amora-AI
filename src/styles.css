@@ -2237,13 +2237,13 @@ label.full textarea {
 }
 
 .auth-check {
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: linear-gradient(145deg, rgba(59, 130, 246, 0.28) 0%, rgba(30, 58, 138, 0.22) 100%);
-  border: 1px solid rgba(147, 197, 253, 0.34);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 12px rgba(11, 16, 32, 0.25);
-  color: #BFDBFE;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.1) 0%, rgba(59, 130, 246, 0.14) 100%);
+  border: 1px solid rgba(147, 197, 253, 0.24);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 6px 14px rgba(11, 16, 32, 0.26);
+  color: #DBEAFE;
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;

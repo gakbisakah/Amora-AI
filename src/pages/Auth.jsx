@@ -6,17 +6,30 @@ import Logo from '../components/Logo.jsx'
 
 const ROLE_ENTRIES = Object.entries(config.roles)
 
-const CheckIcon = () => (
+const FeatureIcon = ({ type }) => (
   <span className="auth-check" aria-hidden="true">
-    <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
-      <path
-        d="M3.5 8.5L6.5 11.5L12.5 4.75"
-        stroke="currentColor"
-        strokeWidth="2.1"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+    {type === 'lock' && (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="4" y="11" width="16" height="10" rx="2.5" />
+        <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+      </svg>
+    )}
+    {type === 'doc' && (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+        <path d="M14 3v5h5" />
+        <path d="M9 13h6" />
+        <path d="M9 17h4" />
+      </svg>
+    )}
+    {type === 'roles' && (
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="9" cy="8" r="3.5" />
+        <path d="M3 19a6 6 0 0 1 12 0" />
+        <path d="M16.5 6.5a3 3 0 0 1 0 5.5" />
+        <path d="M18.5 14.5a4.5 4.5 0 0 1 3 4.5" />
+      </svg>
+    )}
   </span>
 )
 
@@ -127,21 +140,21 @@ export function AuthPanel({ initialMode = 'login', embedded = false, onBackToTop
 
           <div className="auth-feature-list">
             <div className="auth-feature-item">
-              <CheckIcon />
+              <FeatureIcon type="lock" />
               <div>
                 <strong>100% Lokal di Peramban &amp; Tanpa Unggah Berkas</strong>
                 <span>Berkas asli foto, video, atau percakapan tidak pernah dikirim ke server mana pun.</span>
               </div>
             </div>
             <div className="auth-feature-item">
-              <CheckIcon />
+              <FeatureIcon type="doc" />
               <div>
                 <strong>Paket Lampiran Pra-Forensik &amp; Segel OpenTimestamps</strong>
                 <span>Manifes JSON dan Laporan PDF terstandar siap diverifikasi oleh UPTD PPA, Komdigi, maupun Polri.</span>
               </div>
             </div>
             <div className="auth-feature-item">
-              <CheckIcon />
+              <FeatureIcon type="roles" />
               <div>
                 <strong>Akses Berbasis Peran &amp; Keluar Cepat (Esc 2×)</strong>
                 <span>Tampilan sidebar otomatis menyesuaikan peran Pelapor, Pendamping Hukum, atau Penyidik Siber.</span>
