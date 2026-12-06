@@ -18,6 +18,14 @@ function Private({ children }) {
   return user ? children : <Navigate to="/masuk" replace />
 }
 
+function RoleGuard({ route, children }) {
+  const { roleConfig } = useAuth()
+  if (!roleConfig.allowedRoutes.includes(route)) {
+    return <Navigate to="/app" replace />
+  }
+  return children
+}
+
 export default function App() {
   return (
     <>
@@ -28,12 +36,12 @@ export default function App() {
         <Route path="/daftar" element={<Register />} />
         <Route path="/app" element={<Private><AppLayout /></Private>}>
           <Route index element={<Dashboard />} />
-          <Route path="brankas" element={<Vault />} />
-          <Route path="verifikator" element={<Verifier />} />
-          <Route path="takedown" element={<Takedown />} />
-          <Route path="hud" element={<Hud />} />
-          <Route path="sandbox" element={<Sandbox />} />
-          <Route path="uji-sidang" element={<Trial />} />
+          <Route path="brankas" element={<RoleGuard route="/app/brankas"><Vault /></RoleGuard>} />
+          <Route path="verifikator" element={<RoleGuard route="/app/verifikator"><Verifier /></RoleGuard>} />
+          <Route path="takedown" element={<RoleGuard route="/app/takedown"><Takedown /></RoleGuard>} />
+          <Route path="hud" element={<RoleGuard route="/app/hud"><Hud /></RoleGuard>} />
+          <Route path="sandbox" element={<RoleGuard route="/app/sandbox"><Sandbox /></RoleGuard>} />
+          <Route path="uji-sidang" element={<RoleGuard route="/app/uji-sidang"><Trial /></RoleGuard>} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

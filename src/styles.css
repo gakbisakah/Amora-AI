@@ -2063,3 +2063,53 @@ label.full textarea {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ── Role Picker on Register ────────────────────────────────────────────── */
+.role-picker {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.role-picker-label {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.role-grid {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.role-card {
+  text-align: left;
+  background: var(--paper);
+  border: 1.5px solid var(--line-strong);
+  border-radius: var(--radius);
+  padding: 0.75rem 0.9rem;
+  display: grid;
+  gap: 0.18rem;
+  transition: border-color 0.16s var(--ease), background-color 0.16s var(--ease), box-shadow 0.16s var(--ease);
+}
+
+.role-card:hover {
+  border-color: var(--accent-mid);
+  background: var(--card);
+}
+
+.role-card.active {
+  border-color: var(--accent-mid);
+  background: var(--accent-soft);
+  box-shadow: 0 0 0 3px rgba(37, 70, 166, 0.12);
+}
+
+.role-card strong {
+  font-size: 0.89rem;
+  color: var(--ink);
+}
+
+.role-card span {
+  font-size: 0.79rem;
+  color: var(--ink-muted);
+  line-height: 1.45;
+}

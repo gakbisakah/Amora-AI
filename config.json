@@ -3,12 +3,68 @@
     "name": "Amora",
     "locale": "id-ID",
     "quickExitPath": "/",
-    "quickExitEscWindowMs": 700
+    "quickExitEscWindowMs": 700,
+    "defaultRole": "korban"
+  },
+  "roles": {
+    "korban": {
+      "label": "Pelapor / Korban",
+      "badge": "Pelapor",
+      "desc": "Amankan bukti lokal, respon darurat saat diteror, dan lacak jalur takedown.",
+      "heroSub": "Langkah paling penting saat ini: segel bukti digital Anda sebelum pelaku menghapus akun atau menarik kembali percakapannya.",
+      "primaryCta": { "label": "Amankan Bukti Baru", "to": "/app/brankas" },
+      "navMain": [
+        { "to": "/app", "label": "Beranda", "end": true },
+        { "to": "/app/brankas", "label": "Brankas Bukti" }
+      ],
+      "navActionLabel": "Perlindungan",
+      "navTools": [
+        { "to": "/app/takedown", "label": "Jalur Takedown" },
+        { "to": "/app/hud", "label": "Respon Darurat" }
+      ],
+      "allowedRoutes": ["/app", "/app/brankas", "/app/takedown", "/app/hud"]
+    },
+    "pendamping": {
+      "label": "Pendamping Hukum / LBH",
+      "badge": "Pendamping",
+      "desc": "Dampingi pelapor, verifikasi berkas, kawal takedown publik, dan uji kesiapan sidang.",
+      "heroSub": "Kelola kesiapan bukti dampingan Anda, verifikasi keutuhan berkas, dan pastikan paket laporan siap diserahkan ke lembaga resmi.",
+      "primaryCta": { "label": "Buka Simulasi Sidang", "to": "/app/uji-sidang" },
+      "navMain": [
+        { "to": "/app", "label": "Beranda", "end": true },
+        { "to": "/app/brankas", "label": "Brankas Bukti" },
+        { "to": "/app/verifikator", "label": "Verifikasi" }
+      ],
+      "navActionLabel": "Pendampingan",
+      "navTools": [
+        { "to": "/app/takedown", "label": "Jalur Takedown" },
+        { "to": "/app/uji-sidang", "label": "Simulasi Sidang" }
+      ],
+      "allowedRoutes": ["/app", "/app/brankas", "/app/verifikator", "/app/takedown", "/app/uji-sidang"]
+    },
+    "penyidik": {
+      "label": "Petugas / Penyidik Siber",
+      "badge": "Penyidik",
+      "desc": "Verifikasi integritas barang bukti anti-manipulasi, audit Merkle root, dan evaluasi celah pembuktian.",
+      "heroSub": "Periksa keabsahan sidik jari SHA-256, tanda tangan ECDSA, Merkle root kronologi, serta kelengkapan berkas pelaporan warga.",
+      "primaryCta": { "label": "Verifikasi Berkas Bukti", "to": "/app/verifikator" },
+      "navMain": [
+        { "to": "/app", "label": "Beranda", "end": true },
+        { "to": "/app/verifikator", "label": "Verifikasi" }
+      ],
+      "navActionLabel": "Forensik",
+      "navTools": [
+        { "to": "/app/sandbox", "label": "Audit Forensik" },
+        { "to": "/app/uji-sidang", "label": "Simulasi Sidang" }
+      ],
+      "allowedRoutes": ["/app", "/app/verifikator", "/app/sandbox", "/app/uji-sidang"]
+    }
   },
   "supabase": {
     "url": "https://rhupmtpoumuyqcaepwti.supabase.co",
     "projectRef": "rhupmtpoumuyqcaepwti",
     "tables": {
+      "profiles": "profiles",
       "evidence": "evidence",
       "takedownCases": "takedown_cases"
     },

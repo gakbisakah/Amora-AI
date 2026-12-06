@@ -3,21 +3,8 @@ import { useAuth } from '../lib/auth.jsx'
 import Logo from './Logo.jsx'
 import { quickExit } from './QuickExit.jsx'
 
-const NAV_MAIN = [
-  { to: '/app', label: 'Beranda', end: true },
-  { to: '/app/brankas', label: 'Brankas Bukti' },
-  { to: '/app/verifikator', label: 'Verifikasi' },
-]
-
-const NAV_TOOLS = [
-  { to: '/app/takedown', label: 'Jalur Takedown' },
-  { to: '/app/hud', label: 'Respon Darurat' },
-  { to: '/app/sandbox', label: 'Audit Forensik' },
-  { to: '/app/uji-sidang', label: 'Simulasi Sidang' },
-]
-
 export default function AppLayout() {
-  const { demo } = useAuth()
+  const { demo, roleConfig } = useAuth()
   const location = useLocation()
 
   return (
@@ -25,20 +12,20 @@ export default function AppLayout() {
       <aside className="side">
         <div className="side-brand">
           <Logo light />
-          <span className="side-status">Lokal</span>
+          <span className="side-status">{roleConfig.badge}</span>
         </div>
         <nav aria-label="Menu utama">
           <div className="nav-group">
             <span className="nav-label">Utama</span>
-            {NAV_MAIN.map((n) => (
+            {roleConfig.navMain.map((n) => (
               <NavLink key={n.to} to={n.to} end={n.end} className="navlink">
                 {n.label}
               </NavLink>
             ))}
           </div>
           <div className="nav-group">
-            <span className="nav-label">Tindakan</span>
-            {NAV_TOOLS.map((n) => (
+            <span className="nav-label">{roleConfig.navActionLabel}</span>
+            {roleConfig.navTools.map((n) => (
               <NavLink key={n.to} to={n.to} className="navlink">
                 {n.label}
               </NavLink>
@@ -53,7 +40,7 @@ export default function AppLayout() {
         <main className="main">
           {demo && (
             <div className="banner">
-              Mode tamu/demo aktif: metadata tersimpan lokal di peramban ini. Berkas bukti asli tidak pernah diunggah.
+              Mode lokal aktif ({roleConfig.label}): metadata tersimpan di peramban ini. Berkas bukti asli tidak pernah diunggah.
             </div>
           )}
           <div key={location.pathname} className="anim-enter">
