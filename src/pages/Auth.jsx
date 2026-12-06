@@ -10,6 +10,7 @@ function Form({ register }) {
   const { signIn, signUp, signInAsGuest } = useAuth()
   const nav = useNavigate()
   const location = useLocation()
+
   const [f, setF] = useState({
     name: '',
     email: !register && location.state?.registeredEmail ? location.state.registeredEmail : '',
@@ -22,11 +23,14 @@ function Form({ register }) {
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
+    setErr('')
     if (!register && location.state?.notice) {
       setNotice(location.state.notice)
       if (location.state.registeredEmail) {
         setF((prev) => ({ ...prev, email: location.state.registeredEmail }))
       }
+    } else if (register) {
+      setNotice('')
     }
   }, [register, location.state])
 
@@ -65,141 +69,219 @@ function Form({ register }) {
     }
   }
 
-  const handleGuestLogin = () => {
-    signInAsGuest(f.name, f.role)
+  const quickGuestRole = (roleKey) => {
+    signInAsGuest(config.roles[roleKey].label, roleKey)
     nav('/app')
   }
 
   return (
-    <div className="auth">
-      <div className="auth-art">
-        <Logo light />
-        <div className="auth-art-body anim-enter">
+    <div className="auth-seamless">
+      {/* SISI KIRI: DEEP OBSIDIAN SHOWCASE (5/12 Lebar) */}
+      <aside className="auth-left">
+        <div className="auth-left-glow" aria-hidden="true" />
+        <div className="auth-left-top">
+          <Logo light />
+          <span className="auth-pill-badge">PORTAL PRESERVASI BUKTI &amp; LAYANAN PUBLIK</span>
           <h2>
-            Berkas Anda tetap <em>milik Anda</em> sepenuhnya.
+            Amankan Bukti Digital.
+            <br />
+            <span className="auth-grad-text">Tetap Utuh di Perangkat Anda.</span>
           </h2>
-          <p>
-            Hash, tanda tangan, dan segel waktu dibuat langsung di perangkat Anda. Pilih peran sesuai kebutuhan agar ruang kerja langsung menampilkan alat yang relevan.
+          <p className="auth-left-desc">
+            Satu ruang kerja terpadu untuk pelapor, pendamping hukum/LBH, dan petugas verifikasi siber. Sidik jari SHA-256 dan tanda tangan ECDSA dihitung sepenuhnya secara lokal.
           </p>
-          <ul className="auth-points">
-            <li><strong>01</strong> <span>Pelapor / Korban — Brankas Bukti, Jalur Takedown, &amp; Respon Darurat.</span></li>
-            <li><strong>02</strong> <span>Pendamping Hukum / LBH — Brankas, Verifikasi, Takedown, &amp; Simulasi Sidang.</span></li>
-            <li><strong>03</strong> <span>Petugas / Penyidik Siber — Verifikasi, Audit Forensik, &amp; Simulasi Sidang.</span></li>
-          </ul>
-        </div>
-        <div />
-      </div>
 
-      <div className="auth-right">
-        <form className="auth-form" onSubmit={submit}>
-          <Link to="/" className="back">← Kembali ke beranda</Link>
-          <h1>{register ? 'Buat akun' : 'Masuk'}</h1>
-
-          {notice && <p className="ok" role="status">{notice}</p>}
-
-          {register && (
-            <div className="role-picker">
-              <span className="role-picker-label">Pilih peran Anda</span>
-              <div className="role-grid">
-                {ROLE_ENTRIES.map(([key, info]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    className={`role-card ${f.role === key ? 'active' : ''}`}
-                    onClick={() => setF({ ...f, role: key })}
-                  >
-                    <strong>{info.label}</strong>
-                    <span>{info.desc}</span>
-                  </button>
-                ))}
+          <div className="auth-feature-list">
+            <div className="auth-feature-item">
+              <span className="auth-check" aria-hidden="true">✓</span>
+              <div>
+                <strong>100% Lokal di Peramban &amp; Tanpa Unggah Berkas</strong>
+                <span>Berkas asli foto, video, atau percakapan tidak pernah dikirim ke server mana pun.</span>
               </div>
             </div>
-          )}
-
-          {!register && (
-            <div className="guest-box">
-              <p>Akses langsung tanpa registrasi email</p>
-              <button type="button" className="btn lg" onClick={handleGuestLogin}>
-                Masuk Tanpa Akun (Mode Tamu)
-              </button>
+            <div className="auth-feature-item">
+              <span className="auth-check" aria-hidden="true">✓</span>
+              <div>
+                <strong>Paket Lampiran Pra-Forensik &amp; Segel OpenTimestamps</strong>
+                <span>Manifes JSON dan Laporan PDF terstandar siap diverifikasi oleh UPTD PPA, Komdigi, maupun Polri.</span>
+              </div>
             </div>
-          )}
-
-          {!register && (
-            <div className="divider">
-              <hr />
-              <span>atau lanjutkan dengan email</span>
-              <hr />
+            <div className="auth-feature-item">
+              <span className="auth-check" aria-hidden="true">✓</span>
+              <div>
+                <strong>Akses Berbasis Peran &amp; Keluar Cepat (Esc 2×)</strong>
+                <span>Tampilan sidebar otomatis menyesuaikan peran Pelapor, Pendamping Hukum, atau Penyidik Siber.</span>
+              </div>
             </div>
-          )}
+          </div>
+        </div>
 
-          {register ? (
-            <div className="auth-fields-2">
+        <div className="auth-left-foot">
+          <span>SHA-256 + ECDSA</span>
+          <span>•</span>
+          <span>100% Realtime</span>
+          <span>•</span>
+          <span className="auth-foot-accent">3 Peran Terpadu</span>
+        </div>
+      </aside>
+
+      {/* SISI KANAN: SEAMLESS PURE WHITE FORM PANEL (7/12 Lebar) */}
+      <section className="auth-right-seamless">
+        <div className="auth-panel-inner anim-enter">
+          <Link to="/" className="back">← Kembali ke beranda</Link>
+
+          <div className="auth-head">
+            <span className="auth-kicker">
+              {register ? 'PENDAFTARAN AKUN BARU' : 'SESI MASUK AKUN'}
+            </span>
+            <h1>{register ? 'Buat Akun Baru' : 'Masuk ke Amora'}</h1>
+            <p>
+              {register
+                ? 'Pilih peran Anda dan lengkapi formulir di bawah untuk mulai mengamankan atau memverifikasi bukti.'
+                : 'Masukkan email dan kata sandi Anda untuk mengakses ruang kerja preservasi bukti.'}
+            </p>
+          </div>
+
+          {/* Segmented Tab Switcher (Konsep Terang-main) */}
+          <div className="auth-tabs" role="tablist" aria-label="Pilih mode autentikasi">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!register}
+              className={`auth-tab ${!register ? 'active' : ''}`}
+              onClick={() => nav('/masuk')}
+            >
+              Masuk
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={!!register}
+              className={`auth-tab ${register ? 'active' : ''}`}
+              onClick={() => nav('/daftar')}
+            >
+              Daftar Akun Baru
+            </button>
+          </div>
+
+          {err && <p className="err" role="alert">{err}</p>}
+          {notice && <p className="ok" role="status">{notice}</p>}
+
+          <form className="auth-form-clean" onSubmit={submit}>
+            {register && (
+              <div className="role-picker">
+                <span className="role-picker-label">Peran Pengguna</span>
+                <div className="role-grid">
+                  {ROLE_ENTRIES.map(([key, info]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`role-card ${f.role === key ? 'active' : ''}`}
+                      onClick={() => setF({ ...f, role: key })}
+                    >
+                      <strong>{info.label}</strong>
+                      <span>{info.desc}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {register ? (
+              <div className="auth-fields-2">
+                <label>
+                  Nama panggilan
+                  <input value={f.name} onChange={set('name')} placeholder="Boleh nama samaran" />
+                </label>
+                <label>
+                  Alamat Email
+                  <input
+                    type="email"
+                    required
+                    value={f.email}
+                    onChange={set('email')}
+                    placeholder="nama@email.com"
+                    autoComplete="email"
+                  />
+                </label>
+              </div>
+            ) : (
               <label>
-                Nama panggilan
-                <input value={f.name} onChange={set('name')} placeholder="Boleh nama samaran" />
-              </label>
-              <label>
-                Email
+                Alamat Email
                 <input
                   type="email"
                   required
                   value={f.email}
                   onChange={set('email')}
-                  placeholder="email@contoh.com"
+                  placeholder="nama@email.com"
                   autoComplete="email"
                 />
               </label>
-            </div>
-          ) : (
+            )}
+
             <label>
-              Email
-              <input
-                type="email"
-                value={f.email}
-                onChange={set('email')}
-                placeholder="email@contoh.com"
-                autoComplete="email"
-              />
+              Kata Sandi
+              <div className="pw-wrap">
+                <input
+                  type={showPw ? 'text' : 'password'}
+                  required
+                  minLength={register ? 6 : undefined}
+                  value={f.password}
+                  onChange={set('password')}
+                  placeholder={register ? 'Minimal 6 karakter' : 'Masukkan kata sandi'}
+                  autoComplete={register ? 'new-password' : 'current-password'}
+                />
+                <button
+                  type="button"
+                  className="pw-toggle"
+                  onClick={() => setShowPw((v) => !v)}
+                  aria-label={showPw ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+                >
+                  {showPw ? 'Sembunyikan' : 'Lihat'}
+                </button>
+              </div>
             </label>
-          )}
 
-          <label>
-            Kata sandi
-            <div className="pw-wrap">
-              <input
-                type={showPw ? 'text' : 'password'}
-                required={register}
-                minLength={register ? 6 : undefined}
-                value={f.password}
-                onChange={set('password')}
-                placeholder="Minimal 6 karakter"
-                autoComplete={register ? 'new-password' : 'current-password'}
-              />
-              <button
-                type="button"
-                className="pw-toggle"
-                onClick={() => setShowPw((v) => !v)}
-                aria-label={showPw ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
-              >
-                {showPw ? 'Sembunyikan' : 'Lihat'}
-              </button>
+            <button type="submit" className="btn lg auth-submit" disabled={busy}>
+              {busy
+                ? 'Memproses…'
+                : register
+                  ? `Daftar sebagai ${config.roles[f.role].badge} →`
+                  : 'Masuk →'}
+            </button>
+          </form>
+
+          {/* Quick 1-Click Guest Role Shortcuts (Konsep Terang-main) */}
+          {!register && (
+            <div className="auth-quick-wrap">
+              <span>Atau sekali klik masuk Mode Tamu sesuai peran:</span>
+              <div className="auth-quick-grid">
+                <button
+                  type="button"
+                  className="auth-quick-btn korban"
+                  onClick={() => quickGuestRole('korban')}
+                >
+                  Pelapor / Korban
+                </button>
+                <button
+                  type="button"
+                  className="auth-quick-btn pendamping"
+                  onClick={() => quickGuestRole('pendamping')}
+                >
+                  Pendamping Hukum
+                </button>
+                <button
+                  type="button"
+                  className="auth-quick-btn penyidik"
+                  onClick={() => quickGuestRole('penyidik')}
+                >
+                  Penyidik Siber
+                </button>
+              </div>
             </div>
-          </label>
-
-          {err && <p className="err" role="alert">{err}</p>}
-
-          <button className={register ? 'btn lg' : 'btn lg'} disabled={busy}>
-            {busy ? 'Memproses…' : register ? `Daftar sebagai ${config.roles[f.role].badge}` : 'Masuk'}
-          </button>
-
-          <p className="alt-link">
-            {register
-              ? <>Sudah punya akun? <Link to="/masuk">Masuk</Link></>
-              : <>Belum punya akun? <Link to="/daftar">Buat akun</Link></>}
-          </p>
-        </form>
-      </div>
+          )}
+        </div>
+      </section>
     </div>
   )
 }
