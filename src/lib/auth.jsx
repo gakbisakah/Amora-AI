@@ -3,12 +3,23 @@ import config from '../../config.json'
 import { supabase } from './supabase.js'
 
 const GUEST_KEY = config.storageKeys.guestUser
+const LOCAL_ACC_KEY = 'amora_local_accounts'
 const DEFAULT_ROLE = config.app.defaultRole
 const Ctx = createContext(null)
 export const useAuth = () => useContext(Ctx)
 
 function normalizeRole(r) {
   return r && config.roles[r] ? r : DEFAULT_ROLE
+}
+
+function getLocalAccounts() {
+  try { return JSON.parse(localStorage.getItem(LOCAL_ACC_KEY) || '{}') } catch { return {} }
+}
+
+function saveLocalAccount(email, name, role) {
+  const map = getLocalAccounts()
+  map[email] = { name, role: normalizeRole(role) }
+  localStorage.setItem(LOCAL_ACC_KEY, JSON.stringify(map))
 }
 
 export function AuthProvider({ children }) {
@@ -44,12 +55,14 @@ export function AuthProvider({ children }) {
   }, [])
 
   const demoLogin = (email, name, role = DEFAULT_ROLE) => {
-    const cleanRole = normalizeRole(role)
+    const cleanEmail = String(email || 'tamu@amora.local').trim().toLowerCase()
+    const savedAcc = getLocalAccounts()[cleanEmail]
+    const cleanRole = normalizeRole(role || savedAcc?.role)
     const u = {
       id: 'guest-' + Date.now(),
-      email: email || 'tamu@amora.local',
+      email: cleanEmail,
       user_metadata: {
-        name: name || (email ? email.split('@')[0] : config.roles[cleanRole].badge),
+        name: name || savedAcc?.name || (cleanEmail ? cleanEmail.split('@')[0] : config.roles[cleanRole].badge),
         role: cleanRole,
       },
     }
@@ -75,7 +88,8 @@ export function AuthProvider({ children }) {
     async signIn(email, password) {
       const cleanEmail = String(email || '').trim().toLowerCase()
       const cleanPass = String(password || '')
-      if (!supabase) return demoLogin(cleanEmail)
+      const savedAcc = getLocalAccounts()[cleanEmail]
+      if (!supabase) return demoLogin(cleanEmail, savedAcc?.name, savedAcc?.role)
       try {
         const { data, error } = await supabase.auth.signInWithPassword({
           email: cleanEmail,
@@ -89,7 +103,7 @@ export function AuthProvider({ children }) {
         }
       } catch (x) {
         console.warn('Auth signIn fallback:', x.message)
-        return demoLogin(cleanEmail)
+        return demoLogin(cleanEmail, savedAcc?.name, savedAcc?.role)
       }
     },
 
@@ -99,66 +113,30 @@ export function AuthProvider({ children }) {
       const cleanName = String(name || '').trim() || (cleanEmail ? cleanEmail.split('@')[0] : config.roles[cleanRole].badge)
       const cleanPass = String(password || '')
 
-      if (!cleanEmail || !cleanEmail.includes('@')) {
-        return demoLogin(cleanEmail || 'tamu@amora.local', cleanName, cleanRole)
-      }
-      if (!supabase) {
-        return demoLogin(cleanEmail, cleanName, cleanRole)
+      if (cleanEmail) saveLocalAccount(cleanEmail, cleanName, cleanRole)
+
+      if (!supabase || !cleanEmail || !cleanEmail.includes('@')) {
+        return { email: cleanEmail, name: cleanName, role: cleanRole }
       }
 
-      // Pastikan panjang kata sandi memenuhi syarat minimal Supabase (>= 6 karakter)
       const safePass = cleanPass.length >= 6 ? cleanPass : `${cleanPass}000000`.slice(0, 6)
 
       try {
-        const { data, error } = await supabase.auth.signUp({
+        await supabase.auth.signUp({
           email: cleanEmail,
           password: safePass,
           options: {
             data: { name: cleanName, role: cleanRole },
           },
         })
-
-        if (error) {
-          // Jika email sudah pernah terdaftar, langsung coba masuk dengan kredensial tersebut
-          if (/already registered|already exists/i.test(error.message || '')) {
-            const { data: loginData } = await supabase.auth.signInWithPassword({
-              email: cleanEmail,
-              password: safePass,
-            })
-            if (loginData?.user) {
-              localStorage.removeItem(GUEST_KEY)
-              setUser(loginData.user)
-              return loginData.user
-            }
-          }
-          throw error
-        }
-
-        // Jika sesi langsung tersedia (mailer_autoconfirm = true), langsung masuk cloud
-        if (data?.session?.user) {
-          localStorage.removeItem(GUEST_KEY)
-          setUser(data.session.user)
-          return data.session.user
-        }
-
-        // Jika user terbuat tapi belum ada sesi, coba login langsung
-        if (data?.user) {
-          const { data: loginData } = await supabase.auth.signInWithPassword({
-            email: cleanEmail,
-            password: safePass,
-          })
-          if (loginData?.user) {
-            localStorage.removeItem(GUEST_KEY)
-            setUser(loginData.user)
-            return loginData.user
-          }
-        }
-
-        return demoLogin(cleanEmail, cleanName, cleanRole)
+        // Keluar dari sesi otomatis agar pengguna diarahkan ke halaman Masuk terlebih dahulu
+        await supabase.auth.signOut().catch(() => {})
+        localStorage.removeItem(GUEST_KEY)
+        setUser(null)
       } catch (x) {
-        console.warn('Auth signUp fallback agar registrasi tetap mulus:', x.message)
-        return demoLogin(cleanEmail, cleanName, cleanRole)
+        console.warn('Auth signUp fallback:', x.message)
       }
+      return { email: cleanEmail, name: cleanName, role: cleanRole }
     },
 
     async signOut() {

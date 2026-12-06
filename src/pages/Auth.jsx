@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import config from '../../config.json'
 import { useAuth } from '../lib/auth.jsx'
 import Logo from '../components/Logo.jsx'
@@ -9,16 +9,33 @@ const ROLE_ENTRIES = Object.entries(config.roles)
 function Form({ register }) {
   const { signIn, signUp, signInAsGuest } = useAuth()
   const nav = useNavigate()
-  const [f, setF] = useState({ name: '', email: '', password: '', role: config.app.defaultRole })
+  const location = useLocation()
+  const [f, setF] = useState({
+    name: '',
+    email: !register && location.state?.registeredEmail ? location.state.registeredEmail : '',
+    password: '',
+    role: config.app.defaultRole,
+  })
   const [showPw, setShowPw] = useState(false)
+  const [notice, setNotice] = useState(!register ? location.state?.notice || '' : '')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (!register && location.state?.notice) {
+      setNotice(location.state.notice)
+      if (location.state.registeredEmail) {
+        setF((prev) => ({ ...prev, email: location.state.registeredEmail }))
+      }
+    }
+  }, [register, location.state])
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
 
   const submit = async (e) => {
     e.preventDefault()
     setErr('')
+    setNotice('')
     if (register && f.email && f.password && f.password.length < 6) {
       setErr('Kata sandi minimal 6 karakter.')
       return
@@ -27,12 +44,20 @@ function Form({ register }) {
     try {
       if (!f.email && !f.password) {
         signInAsGuest(f.name, f.role)
+        nav('/app')
       } else if (register) {
         await signUp(f.name, f.email, f.password, f.role)
+        nav('/masuk', {
+          replace: true,
+          state: {
+            registeredEmail: f.email.trim().toLowerCase(),
+            notice: 'Akun berhasil dibuat. Silakan masuk dengan email dan kata sandi Anda.',
+          },
+        })
       } else {
         await signIn(f.email, f.password)
+        nav('/app')
       }
-      nav('/app')
     } catch (x) {
       setErr(x.message || 'Gagal memproses. Silakan coba lagi.')
     } finally {
@@ -69,6 +94,8 @@ function Form({ register }) {
         <form className="auth-form" onSubmit={submit}>
           <Link to="/" className="back">← Kembali ke beranda</Link>
           <h1>{register ? 'Buat akun' : 'Masuk'}</h1>
+
+          {notice && <p className="ok" role="status">{notice}</p>}
 
           {register && (
             <div className="role-picker">
@@ -162,8 +189,8 @@ function Form({ register }) {
 
           {err && <p className="err" role="alert">{err}</p>}
 
-          <button className={register ? 'btn lg' : 'ghost lg'} disabled={busy}>
-            {busy ? 'Memproses…' : register ? `Daftar sebagai ${config.roles[f.role].badge}` : 'Masuk dengan Email'}
+          <button className={register ? 'btn lg' : 'btn lg'} disabled={busy}>
+            {busy ? 'Memproses…' : register ? `Daftar sebagai ${config.roles[f.role].badge}` : 'Masuk'}
           </button>
 
           <p className="alt-link">
