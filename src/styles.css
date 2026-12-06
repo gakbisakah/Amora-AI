@@ -811,7 +811,7 @@ kbd {
 /* ── Auth Pages ─────────────────────────────────────────────────────────── */
 .auth {
   display: grid;
-  grid-template-columns: 1.05fr 0.95fr;
+  grid-template-columns: 0.84fr 1.16fr;
   min-height: 100vh;
 }
 
@@ -882,21 +882,55 @@ kbd {
 
 .auth-form {
   width: 100%;
-  max-width: 435px;
+  max-width: 580px;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
+  gap: 1.15rem;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-xl);
-  padding: 2.2rem;
+  padding: clamp(2rem, 4vw, 2.85rem);
   box-shadow: var(--shadow-md);
   animation: fadeUp 0.45s var(--ease) both;
 }
 
 .auth-form h1 {
-  font-size: 1.75rem;
-  margin-bottom: 0.1rem;
+  font-size: 1.95rem;
+  margin-bottom: 0.15rem;
+}
+
+.auth-fields-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.9rem;
+}
+
+.pw-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pw-wrap input {
+  padding-right: 5.8rem;
+}
+
+.pw-toggle {
+  position: absolute;
+  right: 0.45rem;
+  background: transparent;
+  border: 0;
+  color: var(--accent-mid);
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.35rem 0.55rem;
+  border-radius: var(--radius-sm);
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.pw-toggle:hover {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
 }
 
 .guest-box {
@@ -2078,7 +2112,8 @@ label.full textarea {
 
 .role-grid {
   display: grid;
-  gap: 0.55rem;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.7rem;
 }
 
 .role-card {
@@ -2086,15 +2121,24 @@ label.full textarea {
   background: var(--paper);
   border: 1.5px solid var(--line-strong);
   border-radius: var(--radius);
-  padding: 0.75rem 0.9rem;
-  display: grid;
-  gap: 0.18rem;
-  transition: border-color 0.16s var(--ease), background-color 0.16s var(--ease), box-shadow 0.16s var(--ease);
+  padding: 0.85rem 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  transition: border-color 0.16s var(--ease), background-color 0.16s var(--ease), box-shadow 0.16s var(--ease), transform 0.16s var(--ease);
 }
 
 .role-card:hover {
   border-color: var(--accent-mid);
   background: var(--card);
+  transform: translateY(-1px);
+}
+
+@media (max-width: 680px) {
+  .role-grid,
+  .auth-fields-2 {
+    grid-template-columns: 1fr;
+  }
 }
 
 .role-card.active {

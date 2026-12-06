@@ -10,6 +10,7 @@ function Form({ register }) {
   const { signIn, signUp, signInAsGuest } = useAuth()
   const nav = useNavigate()
   const [f, setF] = useState({ name: '', email: '', password: '', role: config.app.defaultRole })
+  const [showPw, setShowPw] = useState(false)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -105,34 +106,58 @@ function Form({ register }) {
             </div>
           )}
 
-          {register && (
+          {register ? (
+            <div className="auth-fields-2">
+              <label>
+                Nama panggilan
+                <input value={f.name} onChange={set('name')} placeholder="Boleh nama samaran" />
+              </label>
+              <label>
+                Email
+                <input
+                  type="email"
+                  required
+                  value={f.email}
+                  onChange={set('email')}
+                  placeholder="email@contoh.com"
+                  autoComplete="email"
+                />
+              </label>
+            </div>
+          ) : (
             <label>
-              Nama panggilan
-              <input value={f.name} onChange={set('name')} placeholder="Boleh nama samaran" />
+              Email
+              <input
+                type="email"
+                value={f.email}
+                onChange={set('email')}
+                placeholder="email@contoh.com"
+                autoComplete="email"
+              />
             </label>
           )}
-          <label>
-            Email
-            <input
-              type="email"
-              required={register}
-              value={f.email}
-              onChange={set('email')}
-              placeholder="email@contoh.com"
-              autoComplete="email"
-            />
-          </label>
+
           <label>
             Kata sandi
-            <input
-              type="password"
-              required={register}
-              minLength={register ? 6 : undefined}
-              value={f.password}
-              onChange={set('password')}
-              placeholder="Minimal 6 karakter"
-              autoComplete={register ? 'new-password' : 'current-password'}
-            />
+            <div className="pw-wrap">
+              <input
+                type={showPw ? 'text' : 'password'}
+                required={register}
+                minLength={register ? 6 : undefined}
+                value={f.password}
+                onChange={set('password')}
+                placeholder="Minimal 6 karakter"
+                autoComplete={register ? 'new-password' : 'current-password'}
+              />
+              <button
+                type="button"
+                className="pw-toggle"
+                onClick={() => setShowPw((v) => !v)}
+                aria-label={showPw ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+              >
+                {showPw ? 'Sembunyikan' : 'Lihat'}
+              </button>
+            </div>
           </label>
 
           {err && <p className="err" role="alert">{err}</p>}
