@@ -1,5 +1,6 @@
 import config from '../../config.json'
 import { supabase } from './supabase.js'
+import { generateSecureHex } from './security.js'
 
 const KEY = config.storageKeys.evidence
 const TD_KEY = config.storageKeys.takedownCases
@@ -7,10 +8,13 @@ const GUEST_KEY = config.storageKeys.guestUser
 const TBL_EVIDENCE = config.supabase.tables.evidence
 const TBL_TAKEDOWN = config.supabase.tables.takedownCases
 
-const local = () => JSON.parse(localStorage.getItem(KEY) || '[]')
-const localTd = () => JSON.parse(localStorage.getItem(TD_KEY) || '[]')
+const local = () => {
+  try { return JSON.parse(localStorage.getItem(KEY) || '[]') } catch { return [] }
+}
+const localTd = () => {
+  try { return JSON.parse(localStorage.getItem(TD_KEY) || '[]') } catch { return [] }
+}
 
-// Pub/Sub lokal + BroadcastChannel antar-tab untuk sinkronisasi 100% realtime di mode tamu maupun cloud
 const listeners = { evidence: new Set(), takedown: new Set() }
 let bc = null
 try {
@@ -89,7 +93,9 @@ export async function removeEvidence(id) {
   notify('evidence')
 }
 
-// Pelacak kasus takedown & pelaporan layanan publik
+// Pelacak kasus takedown & SLA: status disusun → dilapor → ditanggapi → selesai / dieskalasi
+export const CASE_STATUSES = ['disusun', 'dilapor', 'ditanggapi', 'selesai', 'dieskalasi']
+
 export async function listTakedownCases() {
   const user = await getCloudUser()
   if (user) {
@@ -100,13 +106,22 @@ export async function listTakedownCases() {
 }
 
 export async function saveTakedownCase(entry) {
+  const now = new Date()
+  const slaHours = Number(entry.sla_hours) || 48
+  const slaDueAt = entry.sla_due_at || new Date(now.getTime() + slaHours * 3600 * 1000).toISOString()
+
   const recPayload = {
     platform: entry.platform,
     incident_type: entry.incident_type,
     plan: entry.plan,
     checked_steps: entry.checked_steps || [],
-    created_at: new Date().toISOString(),
+    status: entry.status || 'disusun',
+    sla_due_at: slaDueAt,
+    ticket_ref: entry.ticket_ref || '',
+    escalation_url: entry.escalation_url || config.publicChannels.komdigi,
+    created_at: now.toISOString(),
   }
+
   const user = await getCloudUser()
   if (user) {
     const { data, error } = await supabase
@@ -146,14 +161,13 @@ export async function removeTakedownCase(id) {
   notify('takedown')
 }
 
-// Langganan 100% Realtime (Supabase postgres_changes + sinkronisasi lintas-tab)
 function createRealtimeSub(topic, tableName, onChange) {
   listeners[topic].add(onChange)
   let channel = null
 
   if (supabase && config.supabase.realtime.enabled) {
     channel = supabase
-      .channel(`${config.supabase.realtime.channel}-${tableName}-${Math.random().toString(36).slice(2, 8)}`)
+      .channel(`${config.supabase.realtime.channel}-${tableName}-${generateSecureHex(4)}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: tableName }, () => {
         onChange()
       })

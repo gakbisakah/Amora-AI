@@ -1,31 +1,46 @@
-// Klien AI Realtime: otomatis menghubungkan ke Supabase Edge Function (jika aktif) atau /api/ai (Vercel/Vite) sesuai config.json.
+// Klien AI Amora:
+// - Memanggil Supabase Edge Function `ai-proxy` menggunakan JWT sesi pengguna (bukan anon key)
+// - Melakukan redaksi PII di sisi klien sebelum data dikirim (defense-in-depth)
+// - Memberi label eksplisit "AI" atau "SIMULASI" pada setiap keluaran
+// - Semua alur inti aplikasi tetap bekerja penuh tanpa AI
+
 import config from '../../config.json'
+import { supabase } from './supabase.js'
+import { redactPII } from './security.js'
 
 const MOCK = {
-  hud: () => ({
+  hud: ({ corpusMatches = [] }) => ({
     tactics: [
       { name: 'Urgency trap', desc: 'Batas waktu sempit agar korban panik dan menuruti tuntutan.' },
       { name: 'Gertakan penyebaran', desc: 'Ancaman menyebar konten ke kontak keluarga atau rekan kerja.' },
     ],
-    delik: {
-      pasal: 'Pasal 14 ayat (2) UU No. 12 Tahun 2022 (UU TPKS) & Pasal 27B UU 1/2024 (ITE)',
-      ringkasan: 'Indikasi pengancaman atau pemerasan seksual berbasis elektronik terkait konten intim.',
-    },
+    delik: corpusMatches.length > 0
+      ? {
+          pasal: corpusMatches.map((m) => `${m.law_name} ${m.article_ref}`).join('; '),
+          ringkasan: corpusMatches[0].summary,
+        }
+      : {
+          pasal: 'Tidak ditemukan dalam korpus hukum resmi yang dimuat.',
+          ringkasan: 'Silakan periksa menu Asisten Hukum atau muat korpus hukum resmi sebelum merujuk pasal.',
+        },
     scripts: [
       'Saya perlu waktu untuk memikirkannya dengan tenang. Saya akan memberi kabar besok pagi.',
       'Saya tidak dapat mengirim uang. Seluruh percakapan ini sedang saya dokumentasikan.',
       'Mohon sampaikan melalui akun yang jelas agar saya tidak salah merespons.',
     ],
     escalation: { active: false, reason: '' },
-    latency_ms: 640,
+    latency_ms: 420,
+    ai_label: 'SIMULASI',
   }),
 
-  sandbox: ({ evidence = [] }) => ({
+  sandbox: ({ evidence = [], localMerkle = '' }) => ({
     code:
       'import hashlib\nhs = ' +
       JSON.stringify(evidence.map((e) => e.sha256)) +
       '\nlevel = [bytes.fromhex(h) for h in hs]\nwhile len(level) > 1:\n    if len(level) % 2: level.append(level[-1])\n    level = [hashlib.sha256(level[i]+level[i+1]).digest() for i in range(0, len(level), 2)]\nprint(level[0].hex() if level else None)',
-    output: 'Mode simulasi — aktifkan layanan server untuk eksekusi Python langsung di sandbox.',
+    output: 'Mode SIMULASI lokal — layanan AI server tidak aktif. Perhitungan Merkle root tetap valid melalui WebCrypto lokal.',
+    merkle_root: localMerkle || '',
+    ai_label: 'SIMULASI',
   }),
 
   trial: () => ({
@@ -38,6 +53,7 @@ const MOCK = {
       { action: 'Salin URL profil & rekam ID permanen akun pelaku sebelum username diganti.', urgency: 'segera' },
       { action: 'Segel bukti utama di Brankas lalu unduh Laporan PDF untuk lampiran UPTD PPA / Polri.', urgency: 'hari ini' },
     ],
+    ai_label: 'SIMULASI',
   }),
 
   takedown: ({ platform = 'Instagram / Meta', suspectHandle = '' }) => ({
@@ -74,7 +90,7 @@ const MOCK = {
         category: 'publik_ri',
         url: config.publicChannels.komdigi,
         status_note: 'Portal resmi pemerintah RI',
-        purpose: 'Permohonan pemutusan akses (takedown) situs/tautan melanggar UU TPKS & UU ITE di Indonesia.',
+        purpose: 'Permohonan pemutusan akses (takedown) situs/tautan melanggar hukum di Indonesia.',
       },
     ],
     evidence_requirements: [
@@ -99,45 +115,45 @@ const MOCK = {
         order: 1,
         phase: 'Pra-Pelaporan',
         title: 'Segel bukti di Brankas sebelum melapor',
-        instruction: 'Pastikan seluruh tangkapan layar ancaman dan URL profil pelaku sudah di-hash SHA-256 serta diunduh Laporan PDF-nya karena konten akan hilang setelah di-takedown.',
+        instruction: 'Pastikan seluruh tangkapan layar ancaman dan URL profil pelaku sudah di-hash SHA-256 serta diunduh Laporan PDF-nya.',
         target_url: '',
       },
       {
         order: 2,
         phase: 'Pra-Pelaporan',
         title: 'Aktifkan blokir hash proaktif di StopNCII',
-        instruction: 'Buat kasus di StopNCII.org langsung dari perangkat Anda agar platform mitra otomatis menolak penyebaran ulang berkas yang sama.',
+        instruction: 'Buat kasus di StopNCII.org langsung dari perangkat Anda tanpa mengunggah berkas asli.',
         target_url: config.publicChannels.stopNcii,
       },
       {
         order: 3,
         phase: 'Takedown Platform',
         title: `Ajukan penghapusan darurat NCII di ${platform}`,
-        instruction: 'Gunakan jalur pelaporan khusus konten intim tanpa izin (bukan sekadar tombol spam biasa) dan lampirkan URL spesifik.',
+        instruction: 'Gunakan jalur pelaporan khusus konten intim tanpa izin dan lampirkan URL spesifik.',
         target_url: 'https://help.instagram.com/1769410010008691',
       },
       {
         order: 4,
         phase: 'Kanal Publik RI',
         title: 'Laporkan pemutusan akses ke Aduan Konten Komdigi',
-        instruction: 'Jika pelaku menyebarkan tautan lintas situs atau grup terbuka, ajukan tiket aduan resmi dengan melampirkan tangkapan layar & hash.',
+        instruction: 'Ajukan tiket aduan resmi dengan melampirkan tangkapan layar & hash.',
         target_url: config.publicChannels.komdigi,
       },
       {
         order: 5,
         phase: 'Kanal Publik RI',
         title: 'Hubungi SAPA 129 / UPTD PPA atau Unit Siber Polri',
-        instruction: 'Bawa Laporan PDF Pra-Forensik dan Manifes JSON Amora AI untuk mempercepat verifikasi petugas layanan publik tanpa mengulang kronologi dari nol.',
+        instruction: 'Bawa Laporan PDF Pra-Forensik dan Manifes JSON Amora AI.',
         target_url: config.publicChannels.sapa129,
       },
     ],
     account_intel: {
       checked: Boolean(suspectHandle),
       handle_note: suspectHandle
-        ? `Pola akun "${suspectHandle}" dicatat untuk pemeriksaan sumber terbuka. Jangan berinteraksi lagi sebelum seluruh URL diarsipkan.`
+        ? `Pola akun "${suspectHandle}" dicatat. Jangan berinteraksi lagi sebelum seluruh URL diarsipkan.`
         : 'Tidak ada username publik yang dimasukkan.',
       permanent_id_guide:
-        'Salin URL profil dari peramban (bukan hanya nama tampilan), lalu rekam layar saat mengetuk profil pelaku hingga terlihat username dan riwayat pesannya dalam satu video utuh.',
+        'Salin URL profil dari peramban (bukan hanya nama tampilan), lalu rekam layar saat mengetuk profil pelaku hingga terlihat username dan riwayat pesannya.',
       disclaimer:
         'Catatan sumber terbuka bersifat indikatif untuk kesiapan pelaporan resmi dan tetap menjunjung asas praduga tak bersalah.',
     },
@@ -147,29 +163,50 @@ const MOCK = {
       { title: 'Layanan SAPA 129 Kementerian PPPA', url: config.publicChannels.sapa129 },
     ],
     pipeline: {
-      step1_ms: 920,
-      step2_ms: 340,
-      total_ms: 1260,
-      tool_calls: 2,
+      step1_ms: 0,
+      step2_ms: 280,
+      total_ms: 280,
+      tool_calls: 0,
       verified_at: new Date().toISOString(),
     },
+    ai_label: 'SIMULASI',
   }),
 }
 
-function getEndpoints() {
+function sanitizeBodyForAI(body = {}) {
+  const out = { ...body }
+  if (typeof out.text === 'string') out.text = redactPII(out.text)
+  if (typeof out.note === 'string') out.note = redactPII(out.note)
+  if (typeof out.contextNote === 'string') out.contextNote = redactPII(out.contextNote)
+  // Jangan kirim field internal yang hanya untuk fallback lokal
+  delete out.corpusMatches
+  delete out.localMerkle
+  return out
+}
+
+async function getEndpoints() {
   const list = []
   const supaUrl = import.meta.env.VITE_SUPABASE_URL || config.supabase.url
   const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
-  if (supaUrl && anonKey && config.supabase.edgeFunction.preferEdgeWhenAuthed) {
-    list.push({
-      url: `${supaUrl}/functions/v1/${config.supabase.edgeFunction.name}`,
-      headers: {
-        'Content-Type': 'application/json',
-        apikey: anonKey,
-        Authorization: `Bearer ${anonKey}`,
-      },
-    })
+
+  // Edge Function `ai-proxy` hanya dipanggil dengan JWT sesi pengguna yang sah
+  if (supabase && supaUrl && anonKey && config.supabase.edgeFunction.preferEdgeWhenAuthed) {
+    try {
+      const { data } = await supabase.auth.getSession()
+      const accessToken = data?.session?.access_token
+      if (accessToken) {
+        list.push({
+          url: `${supaUrl}/functions/v1/${config.supabase.edgeFunction.name}`,
+          headers: {
+            'Content-Type': 'application/json',
+            apikey: anonKey,
+            Authorization: `Bearer ${accessToken}`,
+          },
+        })
+      }
+    } catch {}
   }
+
   list.push({
     url: config.api.localPath,
     headers: { 'Content-Type': 'application/json' },
@@ -179,19 +216,29 @@ function getEndpoints() {
 
 export async function runAI(mode, body = {}) {
   const t0 = performance.now()
-  for (const ep of getEndpoints()) {
+  const safeBody = sanitizeBodyForAI(body)
+  const endpoints = await getEndpoints()
+
+  for (const ep of endpoints) {
     try {
       const r = await fetch(ep.url, {
         method: 'POST',
         headers: ep.headers,
-        body: JSON.stringify({ mode, ...body }),
+        body: JSON.stringify({ mode, ...safeBody }),
       })
       if (!r.ok) continue
-      return await r.json()
+      const json = await r.json()
+      return { ...json, ai_label: json.ai_label || 'AI', demo: false }
     } catch {
       // Lanjut ke endpoint berikutnya
     }
   }
+
   const m = MOCK[mode](body)
-  return { ...m, demo: true, latency_ms: m.latency_ms ?? Math.round(performance.now() - t0) }
+  return {
+    ...m,
+    demo: true,
+    ai_label: 'SIMULASI',
+    latency_ms: m.latency_ms ?? Math.round(performance.now() - t0),
+  }
 }

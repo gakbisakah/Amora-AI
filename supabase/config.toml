@@ -1,4 +1,4 @@
 project_id = "rhupmtpoumuyqcaepwti"
 
-[functions.ai]
-verify_jwt = false
+[functions.ai-proxy]
+verify_jwt = true

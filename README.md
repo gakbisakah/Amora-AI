@@ -1,26 +1,30 @@
-# Amora — Inovasi Layanan Publik Pra-Forensik KBGO (SDG 16)
+# Amora AI — Preservasi Bukti Digital Pra-Forensik (KBGO)
 
-Platform web *pre-forensic civic tech* untuk menjembatani korban Kekerasan Berbasis Gender Online (KBGO) dengan institusi pelayanan publik hukum (**UPTD PPA / SAPA 129, Aduan Konten Komdigi, LBH, dan Unit Siber Polri**) secara aman, transparan, dan efisien.
-
-Seluruh perhitungan hash **SHA-256**, tanda tangan digital **ECDSA P-256**, **Manifes JSON**, dan **Laporan PDF Pra-Forensik** dilakukan **100% lokal di peramban**—berkas bukti asli tidak pernah diunggah ke server.
+Amora AI adalah aplikasi web **zero-upload** berbasis React + Vite dan Supabase untuk korban Kekerasan Berbasis Gender Online (KBGO). Seluruh proses penghitungan hash SHA-256, tanda tangan digital ECDSA P-256 non-extractable, enkripsi paket kasus E2EE (AES-256-GCM), serta verifikasi integritas berjalan **100% lokal di peramban** tanpa pernah mengunggah berkas bukti asli korban.
 
 ## Fitur Utama
-1. **Brankas Bukti Lokal & Segel OpenTimestamps (`Vault.jsx`)** — Sidik jari SHA-256, tanda tangan ECDSA P-256, Manifes bergaya C2PA, segel waktu blockchain Bitcoin (`.ots`), dan cetak dokumen PDF siap lampir ke layanan publik.
-2. **Verifikator Integritas Terbuka (`Verifier.jsx`)** — Portal verifikasi akuntabilitas barang bukti anti-manipulasi bagi pelapor, pendamping hukum, dan penyidik.
-3. **Pemburu Takedown & Kanal Publik (`Takedown.jsx`)** — Arsitektur **2-Step Pipeline Groq**:
-   - *Step 1:* Penjelajahan web interaktif real-time (`browser_search` pada `openai/gpt-oss-120b` / `openai/gpt-oss-20b`) ke Help Center resmi platform & portal publik RI.
-   - *Step 2:* Ekstraksi skema ketat (`strict: true` JSON Schema pada `openai/gpt-oss-20b`) menjadi *Interactive Step-by-Step Takedown Tracker* dengan checklist progres tersimpan.
-4. **HUD Darurat saat Diteror (`Hud.jsx`)** — Analisis taktik pemerasan, rujukan pasal UU TPKS & UU ITE, deteksi eskalasi krisis (`openai/gpt-oss-safeguard-20b`), serta 3 balasan aman pengulur waktu.
-5. **Sandbox Audit Forensik (`Sandbox.jsx`)** — Eksekusi Python terverifikasi (`code_interpreter`) untuk menghitung Merkle root dan audit kronologi bukti tanpa mengekspos nama/isi berkas.
-6. **Simulasi Kesiapan Uji Sidang (`Trial.jsx`)** — Pengujian celah pembuktian multi-agen sebelum berkas dibawa ke pelaporan resmi.
-7. **Keluar Cepat (`QuickExit.jsx`)** — Tombol darurat & pintasan `Esc` 2× untuk membersihkan sesi seketika.
+- **Brankas Bukti Lokal**: SHA-256, kunci ECDSA P-256 persisten non-extractable di IndexedDB (`user_keys` + rotasi kunci), Manifes JSON dengan `signer.fingerprint`, Laporan PDF, penyegelan OpenTimestamps (`.ots`), dan permintaan RFC 3161 (`.tsq`).
+- **Verifikator 4 Lapisan & Portal Publik (`/verifikasi`)**: Verifikasi tanpa login untuk keutuhan berkas, tanda tangan ECDSA, status kunci terdaftar (`user_keys`), dan bukti waktu (`.ots` pending / terkonfirmasi blok Bitcoin `#N`, atau RFC 3161 `.tsr`).
+- **Kasus Saya & Berbagi E2EE → Kasus Masuk**: Enkripsi AES-256-GCM dengan kunci hanya di fragmen URL (`#k=...`), kedaluwarsa, batas buka, cabut akses, permintaan akses lanjutan (hanya korban yang dapat menyetujui), serta **Chain of Custody** append-only berantai hash (`custody_log`).
+- **Keamanan Korban**: Panic Wipe penuh (`Keluar cepat` / `Esc` 2x dalam 0,7 detik, < 1 detik), Mode Penyamaran (Kalkulator / Catatan berfungsi nyata) + PIN + auto-lock, cadangan terenkripsi PBKDF2 + AES-GCM, serta PWA offline-first.
+- **SDG 16 & Kepatuhan UU PDP**: Asisten Hukum Bersumber (`legal_corpus` + skrip impor resmi), Pelacak Status Kasus & SLA, Dashboard Transparansi publik (`/transparansi`) dengan **k-anonymity ≥ 5 kasus**, halaman Privasi (`consent_log` & hapus akun), dan halaman Bantuan Darurat (`/bantuan`).
 
-## Menjalankan Proyek
-```bash
-npm install
-npm run dev
-```
-Middleware lokal di `vite.config.js` otomatis melayani endpoint `/api/ai` saat pengembangan bila `GROQ_API_KEY` (atau `api_groq`) tersedia di `.env`. Tanpa kunci API atau Supabase, aplikasi tetap berjalan penuh dalam **Mode Demo/Tamu**.
+## Menjalankan Lokal
+1. Salin `.env.example` menjadi `.env` dan isi variabel yang diperlukan (jangan pernah menaruh `GROQ_API_KEY` dengan awalan `VITE_`).
+2. Pasang dependensi: `npm install`
+3. Jalankan dev server: `npm run dev`
+4. Uji kualitas:
+   - `npm run lint`
+   - `npm test`
+   - `npm run build`
 
-## Skema Database Supabase
-Jalankan `supabase/schema.sql` pada PostgreSQL Supabase untuk membuat tabel `public.evidence` dan `public.takedown_cases` beserta kebijakan *Row Level Security (RLS)*.
+## Migrasi Supabase & Edge Function
+- Terapkan migrasi SQL di `supabase/migrations/202612070001_amora_security_full.sql`.
+- Deploy Edge Function terverifikasi JWT: `npm run deploy:edge` (set `GROQ_API_KEY` di Supabase Secrets).
+- Impor korpus hukum resmi dari JDIH: `node scripts/import_legal_corpus.mjs <file_korpus_resmi.json>`.
+
+## Dokumentasi Keamanan & Arsitektur
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- [docs/CRYPTO.md](docs/CRYPTO.md)
+- [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md)
+- [docs/DPIA.md](docs/DPIA.md)

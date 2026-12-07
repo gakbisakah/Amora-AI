@@ -3,8 +3,8 @@ import { jsPDF } from 'jspdf'
 export function buildReport(rec) {
   const d = new jsPDF({ unit: 'mm', format: 'a4' })
   const docRef = `AMR-${rec.sha256.slice(0, 8).toUpperCase()}-${new Date(rec.captured_at).getFullYear()}`
+  const fp = rec.signer_fingerprint || rec.manifest?.signer?.fingerprint || '-'
 
-  // Header pita atas
   d.setFillColor(15, 23, 42)
   d.rect(0, 0, 210, 31, 'F')
 
@@ -52,12 +52,13 @@ export function buildReport(rec) {
   y += 2
   section('II. SIDIK JARI KRIPTOGRAFIS & AKUNTABILITAS BARANG BUKTI')
   field('Digest SHA-256 (Web Crypto API — 100% Lokal di Perangkat)', rec.sha256, true)
+  field('Sidik Jari Kunci Penandatangan (ECDSA P-256 Non-Extractable)', fp, true)
   field('Tanda Tangan Digital ECDSA P-256 (Base64)', rec.signature, true)
   field(
     'Status Segel Waktu Terbuka (OpenTimestamps Bitcoin)',
     rec.ots
-      ? 'TERSEGEL (.ots tersedia) — Dapat diverifikasi independen tanpa bergantung pada server Amora AI.'
-      : 'LOKAL — Disarankan menjalankan penyegelan OpenTimestamps di Brankas Bukti untuk penguatan ekstra.'
+      ? 'TERSEGEL (.ots tersedia) — Dapat diverifikasi independen melalui halaman /verifikasi.'
+      : 'LOKAL — Disarankan menjalankan penyegelan OpenTimestamps (.ots) atau RFC 3161 (.tsq) di Brankas Bukti.'
   )
 
   y += 2
@@ -65,22 +66,21 @@ export function buildReport(rec) {
   d.setFont('helvetica', 'normal')
   d.setFontSize(8.8)
   const guide = d.splitTextToSize(
-    '1. Berkas bukti asli TIDAK PERNAH diunggah ke server Amora AI demi melindungi privasi korban sesuai prinsip pelindungan data pribadi.\n' +
-      '2. Petugas penerima laporan (SPKT/Unit Siber Polri, UPTD PPA, Komdigi, atau Pendamping LBH) dapat memverifikasi keaslian dan keutuhan berkas kapan saja dengan mencocokkan berkas asli dan berkas .manifest.json pada menu Verifikator Integritas atau menggunakan perintah standar sha256sum.\n' +
-      '3. Apabila satu bit saja pada berkas berubah sejak waktu pengamanan di atas, nilai SHA-256 tidak akan cocok sehingga menjamin transparansi dan mencegah manipulasi barang bukti.',
+    '1. Berkas bukti asli TIDAK PERNAH diunggah ke server Amora AI demi melindungi privasi korban sesuai UU PDP.\n' +
+      '2. Petugas penerima laporan (SPKT/Unit Siber Polri, UPTD PPA, Komdigi, atau Pendamping LBH) dapat memverifikasi berkas secara independen tanpa login pada halaman publik /verifikasi dengan mencocokkan berkas asli, .manifest.json, dan .ots/.tsr.\n' +
+      '3. Apabila satu bit saja pada berkas berubah sejak waktu pengamanan di atas, nilai SHA-256 tidak akan cocok.',
     180
   )
   d.text(guide, 15, y)
   y += guide.length * 4.3 + 5
 
-  // Catatan hukum bawah
   d.setDrawColor(210, 214, 220)
   d.line(15, y, 195, y)
   y += 5
   d.setFontSize(7.8)
   d.setTextColor(90, 100, 115)
   const legal = d.splitTextToSize(
-    'Pernyataan Batasan Pra-Forensik: Dokumen ini dihasilkan secara otomatis di perangkat pelapor melalui Amora AI sebagai instrumen kesiapan bukti awal (pre-forensic readiness) mendukung UU No. 12 Tahun 2022 tentang TPKS & UU ITE, serta efisiensi pelayanan publik (SDG 16). Dokumen ini bukan pengganti Berita Acara Pemeriksaan Laboratorium Forensik Digital resmi Kepolisian Negara Republik Indonesia.',
+    'Pernyataan Batasan Pra-Forensik: Dokumen ini dihasilkan otomatis di perangkat pelapor sebagai instrumen kesiapan bukti awal (pre-forensic readiness), bukan pengganti Berita Acara Pemeriksaan Laboratorium Forensik Digital resmi Kepolisian Negara Republik Indonesia.',
     180
   )
   d.text(legal, 15, y)

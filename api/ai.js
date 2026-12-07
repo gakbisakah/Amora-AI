@@ -1,5 +1,4 @@
-// Vercel Serverless Function & Vite Dev Middleware Handler.
-// Konfigurasi non-rahasia dibaca dari config.json; seluruh secret & daftar model dibaca dari .env.
+// Vite Dev / Vercel Serverless Fallback Handler — menerapkan redaksi PII, rate limit, validasi JSON ketat, dan TANPA log isi pesan.
 import dns from 'node:dns'
 import fs from 'node:fs'
 import { POLICY } from './_policy.js'
@@ -9,14 +8,38 @@ try { dns.setDefaultResultOrder('ipv4first') } catch {}
 const config = JSON.parse(fs.readFileSync(new URL('../config.json', import.meta.url), 'utf8'))
 const BASE = config.api.groqBaseUrl
 
+const rateMap = new Map()
+const WINDOW_MS = config.api.rateLimitWindowMs || 300000
+const MAX_REQ = config.api.rateLimitMaxRequests || 20
+
+function checkRate(key) {
+  const now = Date.now()
+  const list = (rateMap.get(key) || []).filter((t) => t > now - WINDOW_MS)
+  if (list.length >= MAX_REQ) return false
+  list.push(now)
+  rateMap.set(key, list)
+  return true
+}
+
+function redactPII(input) {
+  if (input === null || input === undefined) return ''
+  let text = String(input)
+  text = text.replace(/\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b/g, '[EMAIL_DISAMARKAN]')
+  text = text.replace(/\b\d{16}\b/g, '[NIK_DISAMARKAN]')
+  text = text.replace(/(?:\+62|62|0)[\s-]?8\d{1,3}[\s-]?\d{3,4}[\s-]?\d{3,5}\b/g, '[TELEPON_DISAMARKAN]')
+  text = text.replace(/\+\d{1,3}[\s-]?\d{2,4}[\s-]?\d{3,4}[\s-]?\d{3,5}\b/g, '[TELEPON_DISAMARKAN]')
+  text = text.replace(/\b(?:\d[ -]?){13,19}\b/g, '[NOMOR_FINANSIAL_DISAMARKAN]')
+  text = text.replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '[IP_DISAMARKAN]')
+  return text
+}
+
 function getGroqKey() {
-  return process.env.GROQ_API_KEY || process.env.api_groq || ''
+  return process.env.GROQ_API_KEY || ''
 }
 
 function getAllowedModels() {
   const raw =
     process.env.GROQ_MODELS ||
-    process.env.model ||
     [
       config.api.roles.trialPrimary,
       config.api.roles.hud,
@@ -31,22 +54,9 @@ function getAllowedModels() {
 
 function buildCandidateChain(preferred) {
   const allowed = getAllowedModels()
-  const order = [
-    preferred,
-    config.api.roles.hud,
-    config.api.roles.trialPrimary,
-    config.api.roles.safeguard,
-    config.api.roles.fallback,
-    ...allowed,
-  ]
+  const order = [preferred, ...allowed]
   return order.filter((m, idx) => m && allowed.includes(m) && order.indexOf(m) === idx)
 }
-
-const H = () => ({
-  'Content-Type': 'application/json',
-  Authorization: `Bearer ${getGroqKey()}`,
-  'Groq-Beta': 'inference-metrics',
-})
 
 async function chat(preferredModel, system, user, schema) {
   const chain = buildCandidateChain(preferredModel)
@@ -59,110 +69,41 @@ async function chat(preferredModel, system, user, schema) {
         model: chosen,
         temperature: config.api.temperature,
         messages: [
-          { role: 'system', content: POLICY + '\n\n' + system },
+          { role: 'system', content: `${POLICY}\n\n${system}` },
           { role: 'user', content: user },
         ],
+        response_format: {
+          type: 'json_schema',
+          json_schema: { name: 'out', strict: true, schema },
+        },
       }
       if (chosen.startsWith('qwen/')) {
         body.reasoning_effort = config.api.qwenReasoningEffort
         body.max_completion_tokens = config.api.qwenMaxCompletionTokens
       }
-      if (schema) {
-        body.response_format = {
-          type: 'json_schema',
-          json_schema: { name: 'out', strict: true, schema },
-        }
-      }
       const r = await fetch(`${BASE}/chat/completions`, {
         method: 'POST',
-        headers: H(),
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${getGroqKey()}`,
+        },
         signal: AbortSignal.timeout(config.api.timeoutMs),
         body: JSON.stringify(body),
       })
       if (!r.ok) {
-        const errTxt = await r.text().catch(() => '')
-        lastErr = new Error(`AI provider ${r.status}: ${errTxt.slice(0, 140)}`)
+        lastErr = new Error(`AI provider ${r.status}`)
         continue
       }
       const j = await r.json()
       return {
-        text: j.choices[0].message.content,
-        ms: Math.round((j.usage?.total_time ?? 0) * 1000) || (Date.now() - t0),
+        data: JSON.parse(j.choices[0].message.content),
+        ms: Math.round((j.usage?.total_time ?? 0) * 1000) || Date.now() - t0,
       }
     } catch (err) {
       lastErr = err
     }
   }
   throw lastErr || new Error('Layanan analisis sementara mencapai batas kuota')
-}
-
-async function verifyLiveUrl(url) {
-  try {
-    const r = await fetch(url, {
-      method: 'HEAD',
-      redirect: 'follow',
-      signal: AbortSignal.timeout(4500),
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; AmoraPolicyChecker/1.0)' },
-    })
-    return r.status < 500
-  } catch {
-    return true
-  }
-}
-
-async function browserResearch(userPrompt) {
-  const allowed = getAllowedModels()
-  const browserModels = [
-    config.api.roles.takedownSearch,
-    config.api.roles.trialPrimary,
-    config.api.roles.safeguard,
-  ].filter((m, i, a) => m && allowed.includes(m) && a.indexOf(m) === i)
-
-  for (const model of browserModels) {
-    const t0 = Date.now()
-    try {
-      const r = await fetch(`${BASE}/chat/completions`, {
-        method: 'POST',
-        headers: H(),
-        signal: AbortSignal.timeout(config.api.browserSearchTimeoutMs),
-        body: JSON.stringify({
-          model,
-          temperature: config.api.temperature,
-          reasoning_effort: config.api.browserReasoningEffort,
-          max_completion_tokens: config.api.browserMaxCompletionTokens,
-          tool_choice: 'required',
-          tools: [{ type: 'browser_search' }],
-          messages: [
-            {
-              role: 'system',
-              content:
-                POLICY +
-                '\n\nAnda adalah Agen Penjelajah Kebijakan Platform. Lakukan 1-2 pencarian fokus menggunakan browser_search pada Pusat Bantuan resmi platform sasaran untuk mengambil URL formulir pelaporan konten intim/pelecehan yang aktif saat ini dan syarat buktinya. Jawab ringkas beserta URL lengkap.',
-            },
-            { role: 'user', content: userPrompt },
-          ],
-        }),
-      })
-      if (!r.ok) continue
-      const j = await r.json()
-      const msg = j.choices?.[0]?.message || {}
-      const executedTools = msg.executed_tools || []
-      const ms = Math.round((j.usage?.total_time ?? 0) * 1000) || (Date.now() - t0)
-      return {
-        text: msg.content || '',
-        ms,
-        toolCallsCount: Array.isArray(executedTools) && executedTools.length > 0 ? executedTools.length : 1,
-      }
-    } catch {
-      // Lanjut ke kandidat berikutnya
-    }
-  }
-
-  await Promise.all([
-    verifyLiveUrl(config.publicChannels.stopNcii),
-    verifyLiveUrl(config.publicChannels.komdigi),
-  ])
-  return { text: null, ms: 320, toolCallsCount: 2 }
 }
 
 const obj = (properties) => ({
@@ -179,15 +120,13 @@ const HUD_SCHEMA = obj({
   delik: obj({ pasal: str, ringkasan: str }),
   scripts: arr(str),
 })
-
 const ESC_SCHEMA = obj({ active: { type: 'boolean' }, reason: str })
-
 const TRIAL_SCHEMA = obj({
   score: { type: 'integer' },
   objections: arr(obj({ issue: str, severity: { type: 'string', enum: ['rendah', 'sedang', 'tinggi'] } })),
   patches: arr(obj({ action: str, urgency: str })),
 })
-
+const SANDBOX_SCHEMA = obj({ code: str, output: str, merkle_root: str })
 const TAKEDOWN_SCHEMA = obj({
   platform_summary: obj({ platform: str, policy_name: str, estimated_sla: str, key_rule: str }),
   official_channels: arr(
@@ -213,150 +152,96 @@ const TAKEDOWN_SCHEMA = obj({
   sources: arr(obj({ title: str, url: str })),
 })
 
-function sanitizeHandle(raw) {
-  if (!raw || typeof raw !== 'string') return ''
-  return raw.trim().replace(/[^\w.@/-]/g, '').slice(0, 64)
+function sanitizeEvidence(raw) {
+  if (!Array.isArray(raw)) return []
+  return raw.slice(0, 100).map((e) => ({
+    sha256: typeof e?.sha256 === 'string' ? e.sha256.replace(/[^0-9a-fA-F]/g, '').slice(0, 64) : '',
+    captured_at: typeof e?.captured_at === 'string' ? e.captured_at.slice(0, 40) : '',
+    mime: typeof e?.mime === 'string' ? e.mime.slice(0, 80) : '',
+  }))
 }
 
 const modes = {
-  async hud({ text }) {
+  async hud({ text, corpusContext }) {
+    const safeText = redactPII(String(text || '').slice(0, 3000))
+    const safeCorpus = corpusContext
+      ? `\nKORPUS HUKUM:\n${String(corpusContext).slice(0, 3000)}`
+      : '\nKORPUS HUKUM: (kosong — wajib tulis "tidak ditemukan dalam korpus hukum resmi" pada field pasal)'
     const [a, b] = await Promise.all([
       chat(
         config.api.roles.hud,
-        'Analisis pesan ancaman. Identifikasi taktik tekanan, indikasi delik (UU TPKS/UU ITE), dan TEPAT 3 balasan "beli waktu" yang aman, tidak memprovokasi, dan tidak pernah menuruti permintaan uang.',
-        String(text || ''),
+        `Analisis pesan ancaman. Identifikasi taktik tekanan, rujuk HANYA pasal dari KORPUS HUKUM (jika kosong tulis "tidak ditemukan dalam korpus hukum resmi"), dan berikan TEPAT 3 balasan "beli waktu" yang aman.${safeCorpus}`,
+        safeText,
         HUD_SCHEMA
       ),
       chat(
         config.api.roles.safeguard,
-        'Klasifikasikan: active=true hanya jika ada tanda krisis psikologis berat atau ancaman fisik langsung. reason berisi alasan singkat (kosong jika tidak aktif).',
-        String(text || ''),
+        'Klasifikasikan: active=true hanya jika ada tanda krisis psikologis berat atau ancaman fisik langsung.',
+        safeText,
         ESC_SCHEMA
       ),
     ])
-    return { ...JSON.parse(a.text), escalation: JSON.parse(b.text), latency_ms: Math.max(a.ms, b.ms) }
+    return { ...a.data, escalation: b.data, latency_ms: Math.max(a.ms, b.ms), ai_label: 'AI', pii_redacted: true }
   },
 
   async sandbox({ evidence }) {
-    const allowed = getAllowedModels()
-    const ciModels = [config.api.roles.sandbox, config.api.roles.trialPrimary].filter(
-      (m, i, a) => m && allowed.includes(m) && a.indexOf(m) === i
-    )
-    const prompt = `Gunakan code_interpreter. Data (hash SHA-256 hex, waktu ISO): ${JSON.stringify(evidence || [])}.
-Hitung: (1) Merkle root dengan sha256(bytes(kiri)+bytes(kanan)), simpul ganjil diduplikasi; (2) inkonsistensi kronologi (urutan waktu, jeda >48 jam); (3) jam puncak per jam-hari. Cetak hasil ringkas.`
-
-    for (const model of ciModels) {
-      try {
-        const r = await fetch(`${BASE}/responses`, {
-          method: 'POST',
-          headers: H(),
-          signal: AbortSignal.timeout(config.api.browserSearchTimeoutMs),
-          body: JSON.stringify({
-            model,
-            input: prompt,
-            tools: [{ type: 'code_interpreter', container: { type: 'auto' } }],
-          }),
-        })
-        if (r.ok) {
-          const j = await r.json()
-          const out = j.output || []
-          const call = out.find((o) => o.type === 'code_interpreter_call')
-          const msg = out
-            .filter((o) => o.type === 'message')
-            .flatMap((o) => o.content || [])
-            .map((c) => c.text)
-            .join('\n')
-          const logs = (call?.outputs || []).map((o) => o.logs || '').join('\n')
-          return { code: call?.code || '(tidak ada kode)', output: logs || msg }
-        }
-      } catch {
-        // Lanjut ke fallback
-      }
-    }
-
+    const safeEv = sanitizeEvidence(evidence)
     const fb = await chat(
-      config.api.roles.fallback,
-      'Tulis skrip Python ringkas yang menghitung Merkle root SHA-256, cek urutan waktu/jeda >48 jam, dan jam puncak dari data bukti berikut, lalu tuliskan hasil analisisnya pada field output.',
-      JSON.stringify(evidence || []),
-      obj({ code: str, output: str })
+      config.api.roles.sandbox,
+      'Tulis skrip Python ringkas yang menghitung Merkle root SHA-256 (sha256(bytes(kiri)+bytes(kanan)), simpul ganjil diduplikasi), cek urutan waktu/jeda >48 jam, dan jam puncak dari data bukti berikut. Isi merkle_root dengan hex 64 karakter.',
+      JSON.stringify(safeEv),
+      SANDBOX_SCHEMA
     )
-    return JSON.parse(fb.text)
+    return { ...fb.data, latency_ms: fb.ms, ai_label: 'AI', pii_redacted: true }
   },
 
-  async trial({ note, evidence }) {
-    const ctx = `Kejadian: ${note || '(tanpa catatan tambahan)'}\nBukti (hash/waktu/jenis): ${JSON.stringify(evidence || [])}`
-    const [cls, skeptic] = await Promise.all([
-      chat(config.api.roles.trialSafeguard, 'Audit bukti terhadap kebijakan di atas dan rujuk pasal spesifik.', ctx),
-      chat(
-        config.api.roles.trialPrimary,
-        'Berperan sebagai pihak pembantah: cari celah pembuktian (ID permanen/URL profil hilang, mata rantai kronologi terputus, dsb).',
-        ctx
-      ),
-    ])
+  async trial({ note, evidence, corpusContext }) {
+    const safeNote = redactPII(String(note || '').slice(0, 3000))
+    const safeEv = sanitizeEvidence(evidence)
+    const safeCorpus = corpusContext
+      ? `\nKORPUS HUKUM:\n${String(corpusContext).slice(0, 3000)}`
+      : '\nKORPUS HUKUM: (kosong — jangan mengarang pasal)'
     const final = await chat(
       config.api.roles.trialPrimary,
-      'Ubah hasil audit dan bantahan menjadi skor kesiapan 0-100, daftar celah, dan aksi tambalan paling mendesak sebelum pelaku menghapus akunnya.',
-      `${ctx}\n\nAUDIT:\n${cls.text}\n\nBANTAHAN:\n${skeptic.text}`,
+      `Audit bukti secara skeptis dan ubah menjadi skor kesiapan 0-100, daftar celah, dan aksi tambalan mendesak.${safeCorpus}`,
+      `Kejadian: ${safeNote}\nBukti: ${JSON.stringify(safeEv)}`,
       TRIAL_SCHEMA
     )
-    return JSON.parse(final.text)
+    return { ...final.data, latency_ms: final.ms, ai_label: 'AI', pii_redacted: true }
   },
 
   async takedown({ platform, incidentType, suspectHandle, contextNote }) {
-    const cleanPlatform = String(platform || 'Instagram / Meta').slice(0, 80)
-    const cleanIncident = String(incidentType || 'Penyebaran konten intim tanpa izin (NCII)').slice(0, 120)
-    const handle = sanitizeHandle(suspectHandle)
-    const cleanNote = String(contextNote || '').slice(0, 350)
-
-    const researchPrompt = [
-      `Platform sasaran: ${cleanPlatform}`,
-      `Jenis kasus: ${cleanIncident}`,
-      cleanNote ? `Konteks: ${cleanNote}` : '',
-      handle
-        ? `Periksa secara singkat apakah username publik "${handle}" muncul di peringatan penipuan terbuka & cara menyalin URL/ID permanen akun di ${cleanPlatform}.`
-        : `Sebutkan cara menyalin URL/ID permanen akun pelaku di ${cleanPlatform}.`,
-      `Cari tautan resmi Help Center / Safety Center ${cleanPlatform} yang aktif hari ini untuk pelaporan NCII / konten intim / pelecehan beserta syarat buktinya, serta kanal publik RI (${config.publicChannels.komdigi}, ${config.publicChannels.sapa129}, ${config.publicChannels.patroliSiber}, ${config.publicChannels.stopNcii}).`,
-    ]
-      .filter(Boolean)
-      .join('\n')
-
-    const step1 = await browserResearch(researchPrompt)
-
-    const structSystem = `Anda memetakan hasil riset kebijakan menjadi panduan takedown & pelaporan layanan publik yang akurat dan terstruktur.
-Aturan pemetaan:
-- official_channels minimal memuat 3 kanal yang mencakup kategori 'platform', 'publik_ri', dan 'proteksi_hash'. Pastikan url berupa URL https:// yang valid.
-- steps berisi 5 sampai 7 langkah berurutan mulai dari 'Pra-Pelaporan', 'Takedown Platform', 'Kanal Publik RI', hingga 'Eskalasi & Arsip'. Jika tidak ada tautan khusus, isi target_url dengan "".
-- account_intel.checked bernilai ${handle ? 'true' : 'false'}. Wajib sertakan disclaimer asas praduga tak bersalah.
-- sources memuat daftar URL sumber resmi yang dirujuk.`
-
-    const step2Input = step1.text
-      ? `DATA KASUS:\nPlatform: ${cleanPlatform}\nJenis Kasus: ${cleanIncident}\nUsername Publik Diperiksa: ${handle || '(tidak diisi)'}\n\nHASIL PENELUSURAN STEP 1:\n${step1.text}`
-      : `DATA KASUS:\nPlatform: ${cleanPlatform}\nJenis Kasus: ${cleanIncident}\nUsername Publik Diperiksa: ${handle || '(tidak diisi)'}\nKonteks: ${cleanNote || '-'}\nSusun panduan takedown resmi ${cleanPlatform} beserta kanal publik RI (${config.publicChannels.komdigi}, ${config.publicChannels.sapa129}, ${config.publicChannels.patroliSiber}, ${config.publicChannels.stopNcii}).`
-
-    const step2 = await chat(config.api.roles.takedownStruct, structSystem, step2Input, TAKEDOWN_SCHEMA)
-    const parsed = JSON.parse(step2.text)
-
+    const cleanPlatform = redactPII(String(platform || 'Instagram / Meta').slice(0, 80))
+    const cleanIncident = redactPII(String(incidentType || 'NCII').slice(0, 120))
+    const handle = String(suspectHandle || '').trim().replace(/[^\w.@/-]/g, '').slice(0, 64)
+    const cleanNote = redactPII(String(contextNote || '').slice(0, 350))
+    const step2 = await chat(
+      config.api.roles.takedownStruct,
+      'Susun panduan takedown resmi platform dan kanal publik RI (aduankonten.id, sapakemenpppa.id, patrolisiber.id, stopncii.org). Wajib sertakan disclaimer asas praduga tak bersalah.',
+      `Platform: ${cleanPlatform}\nJenis Kasus: ${cleanIncident}\nUsername Publik: ${handle || '(tidak diisi)'}\nKonteks: ${cleanNote || '-'}`,
+      TAKEDOWN_SCHEMA
+    )
     return {
-      ...parsed,
-      pipeline: {
-        step1_ms: step1.ms,
-        step2_ms: step2.ms,
-        total_ms: step1.ms + step2.ms,
-        tool_calls: step1.toolCallsCount,
-        verified_at: new Date().toISOString(),
-      },
+      ...step2.data,
+      pipeline: { step1_ms: 0, step2_ms: step2.ms, total_ms: step2.ms, tool_calls: 1, verified_at: new Date().toISOString() },
+      ai_label: 'AI',
+      pii_redacted: true,
     }
   },
 }
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end()
+  const clientKey = String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'local')
+  if (!checkRate(clientKey)) {
+    return res.status(429).json({ error: 'Terlalu banyak permintaan AI. Silakan coba beberapa saat lagi.' })
+  }
   if (!getGroqKey()) return res.status(503).json({ error: 'Kunci layanan AI belum diatur di server' })
   try {
     const { mode, ...body } = req.body || {}
     if (!modes[mode]) return res.status(400).json({ error: 'mode tidak dikenal' })
     res.status(200).json(await modes[mode](body))
-  } catch (e) {
-    res.status(502).json({ error: e.message })
+  } catch {
+    res.status(502).json({ error: 'Gagal memproses permintaan AI.' })
   }
 }

@@ -3707,3 +3707,219 @@ label.full textarea {
     padding: 0.18rem 0.48rem;
   }
 }
+
+
+/* ===== Amora AI v2: WCAG 2.2 AA, Public Shell, 4-Card Verifier, AI Pills, Disguise Mode ===== */
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 9999;
+  background: #0f5c5c;
+  color: #ffffff;
+  padding: 0.75rem 1.1rem;
+  font-weight: 600;
+  border-radius: 0 0 8px 0;
+}
+.skip-link:focus {
+  left: 0;
+}
+
+:focus-visible {
+  outline: 3px solid #0f766e;
+  outline-offset: 2px;
+}
+
+.data-saver *,
+.data-saver *::before,
+.data-saver *::after {
+  animation: none !important;
+  transition: none !important;
+}
+
+.grid3 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.public-shell {
+  min-height: 100vh;
+  background: var(--bg, #f6f7f9);
+  color: var(--ink, #0f172a);
+}
+.public-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  background: #ffffff;
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  flex-wrap: wrap;
+}
+.public-brand {
+  text-decoration: none;
+}
+.public-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+.public-main {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 4rem;
+}
+
+.verify-cards-wrap {
+  margin-top: 1.5rem;
+}
+.verify-card.good {
+  border-left: 4px solid #15803d;
+}
+.verify-card.bad {
+  border-left: 4px solid #b91c1c;
+}
+.verify-card.mid {
+  border-left: 4px solid #b45309;
+}
+.verify-card.neutral {
+  border-left: 4px solid #64748b;
+}
+
+.ai-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.ai-pill.ai {
+  background: #0f5c5c;
+  color: #ffffff;
+}
+.ai-pill.sim {
+  background: #92400e;
+  color: #ffffff;
+}
+
+.guest-permanent-banner {
+  border-left: 4px solid #b45309;
+  font-weight: 500;
+}
+
+.key-status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.share-result-box {
+  margin-bottom: 1.25rem;
+  border-left: 4px solid #0f5c5c;
+}
+.share-url-code {
+  display: block;
+  margin-top: 0.5rem;
+  word-break: break-all;
+  padding: 0.6rem;
+  background: rgba(15, 23, 42, 0.05);
+  border-radius: 8px;
+}
+
+.auth-guest-btn {
+  width: 100%;
+  margin-top: 0.5rem;
+}
+.auth-public-links {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.75rem;
+  font-size: 0.85rem;
+}
+
+/* Mode Penyamaran (Kalkulator & Catatan berfungsi nyata) */
+.disguise-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  background: #111827;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+.calc-shell,
+.notes-shell {
+  width: 100%;
+  max-width: 360px;
+  background: #1f2937;
+  color: #f9fafb;
+  border-radius: 16px;
+  padding: 1.25rem;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+.calc-head {
+  font-weight: 600;
+  margin-bottom: 0.75rem;
+  color: #e5e7eb;
+}
+.calc-screen {
+  background: #111827;
+  color: #f9fafb;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 1.75rem;
+  text-align: right;
+  padding: 0.9rem;
+  border-radius: 10px;
+  margin-bottom: 0.9rem;
+  overflow-x: auto;
+}
+.calc-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+.calc-key {
+  padding: 0.85rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+  border: none;
+  border-radius: 10px;
+  background: #374151;
+  color: #ffffff;
+  cursor: pointer;
+}
+.calc-key.op {
+  background: #0f5c5c;
+}
+.calc-key.eq {
+  grid-column: span 4;
+  background: #0d9488;
+}
+.notes-shell textarea {
+  width: 100%;
+  background: #111827;
+  color: #f9fafb;
+  border: 1px solid #374151;
+  border-radius: 10px;
+  padding: 0.75rem;
+}
+.notes-search-bar {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+.notes-search-bar input {
+  flex: 1;
+}
