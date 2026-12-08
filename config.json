@@ -5,143 +5,78 @@
     "quickExitPath": "/",
     "quickExitUrl": "https://www.google.com",
     "quickExitEscWindowMs": 700,
-    "defaultRole": "korban",
-    "autoLockMinutes": 5,
-    "minTransparencyGroupSize": 5
+    "defaultRole": "korban"
   },
   "roles": {
     "korban": {
       "label": "Pelapor / Korban",
-      "badge": "Pelapor",
-      "desc": "Amankan bukti lokal, respon darurat saat diteror, bagikan kasus terenkripsi, dan lacak jalur takedown.",
-      "heroSub": "Langkah paling penting saat ini: segel bukti digital Anda sebelum pelaku menghapus akun atau menarik kembali percakapannya.",
-      "primaryCta": { "label": "Amankan Bukti Baru", "to": "/app/brankas" },
-      "navMain": [
-        { "to": "/app", "label": "Beranda", "end": true },
-        { "to": "/app/brankas", "label": "Brankas Bukti" },
-        { "to": "/app/kasus-saya", "label": "Kasus Saya & Berbagi" }
-      ],
-      "navActionLabel": "Perlindungan",
-      "navTools": [
-        { "to": "/app/takedown", "label": "Jalur Takedown" },
-        { "to": "/app/hud", "label": "Respon Darurat" },
-        { "to": "/app/hukum", "label": "Asisten Hukum" },
-        { "to": "/app/verifikator", "label": "Verifikasi" }
-      ],
-      "navSupport": [
-        { "to": "/app/keamanan", "label": "Pengaturan Keamanan" },
-        { "to": "/app/privasi", "label": "Privasi (UU PDP)" },
-        { "to": "/app/bantuan", "label": "Bantuan & Dukungan" }
-      ],
+      "badge": "Korban",
+      "desc": "Amankan bukti lokal, susun kronologi kasus, bagikan paket terenkripsi, dan pantau tindak lanjut pelaporan.",
+      "heroSub": "Segel bukti digital Anda secara lokal di perangkat ini sebelum pelaku menghapus akun atau menarik kembali percakapannya.",
+      "primaryCta": { "label": "Amankan Bukti", "to": "/app/brankas" },
+      "secondaryCta": { "label": "Buat Paket Kasus", "to": "/app/kasus-saya" },
       "allowedRoutes": [
         "/app",
         "/app/brankas",
         "/app/kasus-saya",
-        "/app/takedown",
-        "/app/hud",
-        "/app/hukum",
         "/app/verifikator",
+        "/app/takedown",
+        "/app/hukum",
+        "/app/bantuan",
         "/app/keamanan",
-        "/app/privasi",
-        "/app/bantuan"
+        "/app/privasi"
       ]
     },
     "pendamping": {
       "label": "Pendamping Hukum / LBH",
       "badge": "Pendamping",
-      "desc": "Terima paket kasus terenkripsi dari korban, verifikasi berkas, kawal takedown publik, dan uji kesiapan sidang.",
-      "heroSub": "Kelola kesiapan bukti dampingan Anda, verifikasi keutuhan berkas, dan pastikan paket laporan siap diserahkan ke lembaga resmi.",
-      "primaryCta": { "label": "Buka Kasus Masuk", "to": "/app/kasus-masuk" },
-      "navMain": [
-        { "to": "/app", "label": "Beranda", "end": true },
-        { "to": "/app/kasus-masuk", "label": "Kasus Masuk" },
-        { "to": "/app/verifikator", "label": "Verifikasi" }
-      ],
-      "navActionLabel": "Pendampingan",
-      "navTools": [
-        { "to": "/app/takedown", "label": "Jalur Takedown" },
-        { "to": "/app/uji-sidang", "label": "Simulasi Sidang" },
-        { "to": "/app/hukum", "label": "Asisten Hukum" }
-      ],
-      "navSupport": [
-        { "to": "/app/keamanan", "label": "Pengaturan Keamanan" },
-        { "to": "/app/privasi", "label": "Privasi (UU PDP)" },
-        { "to": "/app/bantuan", "label": "Bantuan & Dukungan" }
-      ],
+      "desc": "Terima paket kasus terenkripsi dari korban, verifikasi 4 lapisan integritas berkas, dan bantu tindak lanjut pelaporan.",
+      "heroSub": "Buka paket kasus yang dibagikan secara aman, verifikasi keutuhan berkas secara lokal, dan pantau rujukan resmi.",
+      "primaryCta": { "label": "Lihat Kasus Masuk", "to": "/app/kasus-masuk" },
+      "secondaryCta": { "label": "Buka Verifikator", "to": "/app/verifikator" },
       "allowedRoutes": [
         "/app",
         "/app/kasus-masuk",
         "/app/verifikator",
         "/app/takedown",
-        "/app/uji-sidang",
         "/app/hukum",
+        "/app/bantuan",
         "/app/keamanan",
-        "/app/privasi",
-        "/app/bantuan"
+        "/app/privasi"
       ]
     },
     "penyidik": {
       "label": "Petugas / Penyidik Siber",
       "badge": "Penyidik",
-      "desc": "Verifikasi integritas barang bukti anti-manipulasi, audit Merkle root dari paket kasus masuk, dan evaluasi celah pembuktian.",
-      "heroSub": "Periksa keabsahan sidik jari SHA-256, tanda tangan ECDSA, rantai custody, Merkle root kronologi, serta kelengkapan berkas pelaporan.",
-      "primaryCta": { "label": "Buka Kasus Masuk", "to": "/app/kasus-masuk" },
-      "navMain": [
-        { "to": "/app", "label": "Beranda", "end": true },
-        { "to": "/app/kasus-masuk", "label": "Kasus Masuk" },
-        { "to": "/app/verifikator", "label": "Verifikasi" }
-      ],
-      "navActionLabel": "Forensik",
-      "navTools": [
-        { "to": "/app/sandbox", "label": "Audit Forensik" },
-        { "to": "/app/uji-sidang", "label": "Simulasi Sidang" },
-        { "to": "/app/hukum", "label": "Asisten Hukum" }
-      ],
-      "navSupport": [
-        { "to": "/app/keamanan", "label": "Pengaturan Keamanan" },
-        { "to": "/app/privasi", "label": "Privasi (UU PDP)" },
-        { "to": "/app/bantuan", "label": "Bantuan & Dukungan" }
-      ],
+      "desc": "Buka paket kasus terenkripsi dari korban, periksa 4 lapisan integritas bukti, dan tinjau rantai custody.",
+      "heroSub": "Periksa sidik jari SHA-256, tanda tangan ECDSA P-256, status kunci terdaftar, bukti waktu OpenTimestamps, dan rantai custody.",
+      "primaryCta": { "label": "Lihat Kasus Masuk", "to": "/app/kasus-masuk" },
+      "secondaryCta": { "label": "Buka Verifikator", "to": "/app/verifikator" },
       "allowedRoutes": [
         "/app",
         "/app/kasus-masuk",
         "/app/verifikator",
-        "/app/sandbox",
-        "/app/uji-sidang",
         "/app/hukum",
+        "/app/bantuan",
         "/app/keamanan",
-        "/app/privasi",
-        "/app/bantuan"
+        "/app/privasi"
       ]
     },
     "admin": {
       "label": "Administrator Lembaga",
       "badge": "Admin",
-      "desc": "Kelola undangan satu kali pakai untuk Pendamping Hukum dan Penyidik Siber terverifikasi serta pantau korpus hukum.",
-      "heroSub": "Terbitkan kode undangan lembaga sekali pakai, audit status kunci terdaftar, dan kelola korpus hukum bersumber resmi.",
+      "desc": "Terbitkan dan cabut kode undangan sekali pakai untuk Pendamping Hukum dan Penyidik Siber terverifikasi.",
+      "heroSub": "Kelola akses kelembagaan melalui kode undangan sekali pakai dan tinjau verifikasi serta rujukan hukum resmi.",
       "primaryCta": { "label": "Kelola Undangan Lembaga", "to": "/app/admin" },
-      "navMain": [
-        { "to": "/app", "label": "Beranda", "end": true },
-        { "to": "/app/admin", "label": "Admin Undangan" },
-        { "to": "/app/verifikator", "label": "Verifikasi" }
-      ],
-      "navActionLabel": "Tata Kelola",
-      "navTools": [
-        { "to": "/app/hukum", "label": "Korpus Hukum" }
-      ],
-      "navSupport": [
-        { "to": "/app/keamanan", "label": "Pengaturan Keamanan" },
-        { "to": "/app/privasi", "label": "Privasi (UU PDP)" },
-        { "to": "/app/bantuan", "label": "Bantuan & Dukungan" }
-      ],
+      "secondaryCta": { "label": "Buka Verifikator", "to": "/app/verifikator" },
       "allowedRoutes": [
         "/app",
         "/app/admin",
         "/app/verifikator",
         "/app/hukum",
+        "/app/bantuan",
         "/app/keamanan",
-        "/app/privasi",
-        "/app/bantuan"
+        "/app/privasi"
       ]
     }
   },
@@ -155,16 +90,12 @@
       "userKeys": "user_keys",
       "institutionInvites": "institution_invites",
       "casePackages": "case_packages",
-      "accessRequests": "case_access_requests",
       "custodyLog": "custody_log",
       "legalCorpus": "legal_corpus",
-      "consentLog": "consent_log",
-      "transparencyReports": "transparency_optin"
+      "consentLog": "consent_log"
     },
     "realtime": {
-      "enabled": true,
-      "channel": "amora-realtime-sync",
-      "broadcastChannel": "amora-local-sync"
+      "enabled": false
     },
     "edgeFunction": {
       "name": "ai-proxy",
@@ -176,21 +107,12 @@
     "groqBaseUrl": "https://api.groq.com/openai/v1",
     "temperature": 0.2,
     "timeoutMs": 22000,
-    "browserSearchTimeoutMs": 25000,
-    "browserReasoningEffort": "low",
-    "browserMaxCompletionTokens": 1800,
     "qwenReasoningEffort": "none",
-    "qwenMaxCompletionTokens": 2000,
+    "qwenMaxCompletionTokens": 1800,
     "rateLimitWindowMs": 300000,
     "rateLimitMaxRequests": 20,
     "roles": {
-      "hud": "openai/gpt-oss-20b",
-      "safeguard": "openai/gpt-oss-safeguard-20b",
-      "sandbox": "openai/gpt-oss-20b",
-      "trialPrimary": "openai/gpt-oss-120b",
-      "trialSafeguard": "openai/gpt-oss-safeguard-20b",
-      "takedownSearch": "openai/gpt-oss-20b",
-      "takedownStruct": "openai/gpt-oss-20b",
+      "casePrep": "openai/gpt-oss-20b",
       "fallback": "qwen/qwen3.8-27b"
     }
   },
@@ -199,11 +121,8 @@
     "takedownCases": "amora_ai_takedown_cases",
     "guestUser": "amora_guest_session",
     "casePackages": "amora_ai_case_packages",
-    "accessRequests": "amora_ai_access_requests",
     "custodyLog": "amora_ai_custody_log",
     "consentLog": "amora_ai_consent_log",
-    "securityPrefs": "amora_ai_security_prefs",
-    "transparencyOptIn": "amora_ai_transparency_optin",
     "invitesLocal": "amora_ai_invites_local",
     "userKeysLocal": "amora_ai_user_keys_local",
     "activeIncomingCase": "amora_ai_active_incoming_case",
@@ -216,6 +135,7 @@
     "patroliSiber": "https://patrolisiber.id",
     "komnasPerempuan": "https://komnasperempuan.go.id",
     "lpsk": "https://lpsk.go.id",
-    "lbhApik": "https://lbhapik.or.id"
+    "lbhApik": "https://lbhapik.or.id",
+    "safenet": "https://safenet.or.id"
   }
 }

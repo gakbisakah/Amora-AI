@@ -1,15 +1,32 @@
 import { useEffect, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
+import { LogOut } from 'lucide-react'
 import config from '../../config.json'
-import { supabase } from '../lib/supabase.js'
-import { panicWipe } from '../lib/security.js'
 
-export async function quickExit() {
-  return panicWipe({ supabaseClient: supabase, redirect: true })
+/**
+ * Keluar Cepat Aman (Non-Destruktif):
+ * - Mengalihkan ke halaman publik netral (window.location.replace) agar tidak tertinggal di riwayat Back.
+ * - Membersihkan sessionStorage sementara (mis. kasus aktif yang sedang dilihat).
+ * - TIDAK menghapus bukti atau kunci kriptografi IndexedDB pengguna secara tidak terduga.
+ */
+export function quickExit(targetUrl = null) {
+  const neutralUrl =
+    targetUrl ||
+    (typeof import.meta !== 'undefined' && import.meta.env?.VITE_QUICK_EXIT_URL) ||
+    config.app.quickExitUrl ||
+    'https://www.google.com'
+
+  try {
+    sessionStorage.clear()
+  } catch {}
+
+  if (typeof window !== 'undefined' && window.location) {
+    window.location.replace(neutralUrl)
+  }
+  return { exited: true, neutralUrl }
 }
 
-// Tombol melayang + tekan Esc 2x dalam 0,7 detik → Panic Wipe penuh + redirect ke situs netral (<1 detik)
-// Hanya tampil di dalam ruang kerja aplikasi (/app/*), tidak muncul di landing page atau halaman publik.
+// Tombol melayang + tekan Esc 2x dalam 0,7 detik → keluar cepat ke halaman netral tanpa menghapus kunci/bukti.
 export default function QuickExit() {
   const { pathname } = useLocation()
   const isAppRoute = pathname.startsWith('/app')
@@ -34,11 +51,12 @@ export default function QuickExit() {
     <button
       type="button"
       className="quick-exit"
-      onClick={quickExit}
-      title="Keluar cepat & bersihkan data lokal (atau tekan Esc dua kali dalam 0,7 detik)"
-      aria-label="Keluar cepat dan hapus data sesi lokal"
+      onClick={() => quickExit()}
+      title="Keluar cepat ke halaman netral tanpa menghapus bukti atau kunci (atau tekan Esc 2x)"
+      aria-label="Keluar cepat ke halaman netral"
     >
-      Keluar cepat
+      <LogOut size={15} aria-hidden="true" />
+      <span>Keluar Cepat</span>
     </button>
   )
 }

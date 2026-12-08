@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Copy, Check, Users } from 'lucide-react'
 import config from '../../config.json'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../lib/auth.jsx'
@@ -21,6 +22,7 @@ export default function Admin() {
   const [institution, setInstitution] = useState('')
   const [expiresDays, setExpiresDays] = useState(7)
   const [createdCode, setCreatedCode] = useState('')
+  const [copied, setCopied] = useState(false)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -101,26 +103,40 @@ export default function Admin() {
       const next = loadLocalInvites().map((i) => (i.id === id ? { ...i, revoked_at: now } : i))
       localStorage.setItem(LOCAL_INVITES_KEY, JSON.stringify(next))
     }
-    loadInvites()
+    await loadInvites()
+  }
+
+  const copyCode = () => {
+    if (!createdCode) return
+    navigator.clipboard?.writeText(createdCode)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 1800)
   }
 
   return (
     <>
       <div className="page-head">
-        <span className="kicker">Administrasi Peran Terverifikasi</span>
-        <h1>Kelola Undangan Lembaga</h1>
-        <p className="sub">
-          Terbitkan kode undangan sekali pakai untuk peran Pendamping Hukum (LBH/UPTD PPA) atau Penyidik Siber. Peran tidak pernah bisa dipilih bebas saat pendaftaran publik.
-        </p>
+        <div>
+          <span className="kicker">Administrasi Akses Kelembagaan</span>
+          <h1>Undangan Lembaga</h1>
+          <p className="sub">
+            Terbitkan dan cabut kode undangan sekali pakai untuk peran Pendamping Hukum (LBH/UPTD PPA) atau Penyidik Siber terverifikasi.
+          </p>
+        </div>
       </div>
 
       {err && <p className="err" role="alert">{err}</p>}
       {createdCode && (
         <div className="ok" role="status">
-          Kode undangan sekali pakai berhasil dibuat: <code>{createdCode}</code>{' '}
-          <button type="button" className="ghost sm" onClick={() => navigator.clipboard?.writeText(createdCode)}>
-            Salin Kode
-          </button>
+          <div className="hash-copy-row">
+            <span>
+              Kode undangan sekali pakai berhasil dibuat: <code>{createdCode}</code>
+            </span>
+            <button type="button" className="btn-secondary sm" onClick={copyCode}>
+              {copied ? <Check size={14} /> : <Copy size={14} />}
+              {copied ? 'Tersalin' : 'Salin Kode'}
+            </button>
+          </div>
         </div>
       )}
 
@@ -153,59 +169,66 @@ export default function Admin() {
             />
           </label>
         </div>
-        <button type="submit" className="btn lg" disabled={busy}>
-          {busy ? 'Menerbitkan…' : 'Terbitkan Kode Undangan Sekali Pakai'}
-        </button>
+        <div className="form-actions-end">
+          <button type="submit" className="btn-primary" disabled={busy}>
+            <Users size={16} aria-hidden="true" />
+            {busy ? 'Menerbitkan…' : 'Terbitkan Kode Undangan'}
+          </button>
+        </div>
       </form>
 
-      <h2 className="section-title">Daftar Undangan</h2>
-      {invites.length === 0 ? (
-        <div className="empty">Belum ada kode undangan diterbitkan.</div>
-      ) : (
-        <div className="tbl-wrap">
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>Kode</th>
-                <th>Peran</th>
-                <th>Lembaga</th>
-                <th>Status</th>
-                <th>Kedaluwarsa</th>
-                <th>Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              {invites.map((inv) => {
-                const status = inv.revoked_at
-                  ? 'Dicabut'
-                  : inv.used_at
-                    ? 'Terpakai'
-                    : new Date(inv.expires_at) < new Date()
-                      ? 'Kedaluwarsa'
-                      : 'Aktif'
-                return (
-                  <tr key={inv.id}>
-                    <td><code>{inv.code}</code></td>
-                    <td>{inv.role}</td>
-                    <td>{inv.institution_name}</td>
-                    <td>
-                      <span className={`status-pill ${status === 'Aktif' ? 'good' : 'neutral'}`}>{status}</span>
-                    </td>
-                    <td>{new Date(inv.expires_at).toLocaleDateString('id-ID')}</td>
-                    <td>
-                      {status === 'Aktif' && (
-                        <button type="button" className="danger sm" onClick={() => revokeInvite(inv.id)}>
-                          Cabut
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <section style={{ marginTop: '1.75rem' }}>
+        <h2>Daftar Undangan ({invites.length})</h2>
+        {invites.length === 0 ? (
+          <div className="empty">Belum ada kode undangan diterbitkan.</div>
+        ) : (
+          <div className="tbl-wrap">
+            <table className="tbl">
+              <thead>
+                <tr>
+                  <th>Kode</th>
+                  <th>Peran</th>
+                  <th>Lembaga</th>
+                  <th>Status</th>
+                  <th>Kedaluwarsa</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {invites.map((inv) => {
+                  const status = inv.revoked_at
+                    ? 'Dicabut'
+                    : inv.used_at
+                      ? 'Terpakai'
+                      : new Date(inv.expires_at) < new Date()
+                        ? 'Kedaluwarsa'
+                        : 'Aktif'
+                  return (
+                    <tr key={inv.id}>
+                      <td data-label="Kode"><code>{inv.code}</code></td>
+                      <td data-label="Peran">{inv.role}</td>
+                      <td data-label="Lembaga">{inv.institution_name}</td>
+                      <td data-label="Status">
+                        <span className={`status-pill ${status === 'Aktif' ? 'good' : status === 'Dicabut' ? 'bad' : 'neutral'}`}>
+                          {status}
+                        </span>
+                      </td>
+                      <td data-label="Kedaluwarsa">{new Date(inv.expires_at).toLocaleDateString('id-ID')}</td>
+                      <td data-label="Aksi">
+                        {status === 'Aktif' && (
+                          <button type="button" className="btn-danger sm" onClick={() => revokeInvite(inv.id)}>
+                            Cabut
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </>
   )
 }

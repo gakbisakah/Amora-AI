@@ -1,27 +1,61 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import {
+  ExternalLink,
+  Clock,
+  CheckCircle2,
+  AlertTriangle,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react'
 import config from '../../config.json'
-import { runAI } from '../lib/ai.js'
+import { useAuth } from '../lib/auth.jsx'
 import {
   CASE_STATUSES,
+  validateStatusTransition,
   listEvidence,
   listTakedownCases,
   saveTakedownCase,
   patchTakedownCase,
   removeTakedownCase,
-  subscribeEvidence,
-  subscribeTakedownCases,
 } from '../lib/store.js'
-import { submitOptInStat } from '../lib/transparency.js'
 
 const PLATFORMS = [
-  'Instagram / Facebook (Meta)',
-  'TikTok',
-  'X (Twitter)',
-  'Telegram',
-  'WhatsApp',
-  'Google Search / Drive',
-  'Situs Web / Hosting Asing',
+  {
+    name: 'Instagram / Facebook (Meta)',
+    reportUrl: 'https://help.instagram.com/1769410010008691',
+    policy: 'Kebijakan Konten Intim Tanpa Persetujuan (NCII) & Pemerasan Seksual Meta',
+  },
+  {
+    name: 'TikTok',
+    reportUrl: 'https://www.tiktok.com/safety/id-id/',
+    policy: 'Panduan Komunitas & Pelaporan Pelecehan/Konten Intim TikTok',
+  },
+  {
+    name: 'X (Twitter)',
+    reportUrl: 'https://help.x.com/en/forms/safety-and-sensitive-content/private-information',
+    policy: 'Kebijakan Media Non-Konsensual & Informasi Pribadi X',
+  },
+  {
+    name: 'Telegram',
+    reportUrl: 'https://telegram.org/faq#q-there-39s-illegal-content-on-telegram-how-do-i-take-it-down',
+    policy: 'Prosedur Pelaporan Konten Melanggar Hukum Telegram (abuse@telegram.org)',
+  },
+  {
+    name: 'WhatsApp',
+    reportUrl: 'https://faq.whatsapp.com/1142481766359885',
+    policy: 'Pelaporan Akun & Pesan Ancaman WhatsApp',
+  },
+  {
+    name: 'Google Search / Drive',
+    reportUrl: 'https://support.google.com/websearch/troubleshooter/3111061',
+    policy: 'Penghapusan Konten Pribadi / Intim Non-Konsensual Google',
+  },
+  {
+    name: 'Situs Web / Hosting Asing',
+    reportUrl: config.publicChannels.komdigi,
+    policy: 'Pelaporan Pemutusan Akses melalui Aduan Konten Komdigi RI',
+  },
 ]
 
 const INCIDENTS = [
@@ -32,83 +66,144 @@ const INCIDENTS = [
 ]
 
 const STATUS_LABELS = {
-  disusun: 'Disusun',
-  dilapor: 'Dilapor',
-  ditanggapi: 'Ditanggapi',
-  selesai: 'Selesai',
-  dieskalasi: 'Dieskalasi',
+  disusun: 'DISUSUN',
+  dilapor: 'DILAPOR',
+  ditanggapi: 'DITANGGAPI',
+  selesai: 'SELESAI',
+  dieskalasi: 'DIEKSKALASI',
 }
 
-const CATEGORY_LABEL = {
-  platform: 'Jalur Resmi Platform',
-  publik_ri: 'Layanan Publik RI (SDG 16)',
-  proteksi_hash: 'Proteksi Hash Global',
+const PROVENANCE_LABELS = {
+  user_entered: 'Dicatat Pengguna',
+  institution_confirmed: 'Dikonfirmasi Lembaga',
+}
+
+function buildDeterministicPlan(platformObj, incidentType) {
+  return {
+    policy_name: platformObj.policy,
+    platform_report_url: platformObj.reportUrl,
+    steps: [
+      {
+        order: 1,
+        phase: 'Persiapan Bukti',
+        title: 'Segel bukti di Brankas Bukti sebelum melapor',
+        instruction:
+          'Pastikan tangkapan layar ancaman, URL konten, dan URL profil permanen sudah dihitung SHA-256 dan diunduh Laporan PDF-nya.',
+        target_url: '',
+      },
+      {
+        order: 2,
+        phase: 'Proteksi Hash',
+        title: 'Pertimbangkan pendaftaran hash di StopNCII.org',
+        instruction:
+          'StopNCII membuat hash langsung di perangkat Anda tanpa mengunggah berkas asli untuk membantu memblokir unggahan ulang pada platform mitra.',
+        target_url: config.publicChannels.stopNcii,
+      },
+      {
+        order: 3,
+        phase: 'Pelaporan Platform',
+        title: `Ajukan laporan konten di ${platformObj.name}`,
+        instruction: `Gunakan tautan resmi platform untuk melaporkan kategori "${incidentType}" dan simpan nomor tiket/email konfirmasi.`,
+        target_url: platformObj.reportUrl,
+      },
+      {
+        order: 4,
+        phase: 'Kanal Resmi RI',
+        title: 'Ajukan aduan pemutusan akses ke Komdigi atau hubungi SAPA 129',
+        instruction:
+          'Lampirkan tautan konten, tangkapan layar, dan Laporan PDF Pra-Forensik Amora AI saat melapor ke portal resmi pemerintah.',
+        target_url: config.publicChannels.komdigi,
+      },
+    ],
+    official_channels: [
+      {
+        name: `Pusat Pelaporan ${platformObj.name}`,
+        url: platformObj.reportUrl,
+        purpose: 'Pelaporan penghapusan konten langsung di tingkat platform.',
+      },
+      {
+        name: 'Aduan Konten Komdigi RI',
+        url: config.publicChannels.komdigi,
+        purpose: 'Portal resmi pemerintah RI untuk permohonan pemutusan akses konten melanggar hukum.',
+      },
+      {
+        name: 'SAPA 129 — KemenPPPA / UPTD PPA',
+        url: config.publicChannels.sapa129,
+        purpose: 'Pendampingan korban KBGO, konseling, dan rujukan layanan hukum gratis.',
+      },
+      {
+        name: 'Patroli Siber Polri',
+        url: config.publicChannels.patroliSiber,
+        purpose: 'Informasi pelaporan tindak pidana siber resmi Kepolisian RI.',
+      },
+      {
+        name: 'StopNCII.org',
+        url: config.publicChannels.stopNcii,
+        purpose: 'Pencegahan penyebaran konten intim berbasis hash lokal perangkat.',
+      },
+    ],
+  }
 }
 
 export default function Takedown() {
-  const [platform, setPlatform] = useState(PLATFORMS[0])
+  const { role } = useAuth()
+  const [platformName, setPlatformName] = useState(PLATFORMS[0].name)
   const [incidentType, setIncidentType] = useState(INCIDENTS[0])
-  const [suspectHandle, setSuspectHandle] = useState('')
-  const [contextNote, setContextNote] = useState('')
-  const [slaHours, setSlaHours] = useState(48)
-  const [optInTransparency, setOptInTransparency] = useState(false)
+  const [incidentNote, setIncidentNote] = useState('')
+  const [reminderHours, setReminderHours] = useState(48)
 
   const [evidence, setEvidence] = useState([])
   const [cases, setCases] = useState([])
   const [activeCase, setActiveCase] = useState(null)
+  const [escalationNote, setEscalationNote] = useState('')
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null)
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
+  const [err, setErr] = useState('')
+
+  const loadAll = async () => {
+    const [ev, list] = await Promise.all([listEvidence(), listTakedownCases()])
+    setEvidence(ev)
+    setCases(list)
+    setActiveCase((prev) => {
+      if (!list.length) return null
+      if (!prev) return list[0]
+      return list.find((c) => c.id === prev.id) || list[0]
+    })
+  }
 
   useEffect(() => {
-    const loadEv = () => listEvidence().then(setEvidence)
-    const loadCases = () =>
-      listTakedownCases().then((list) => {
-        setCases(list)
-        setActiveCase((prev) => {
-          if (!list.length) return null
-          if (!prev) return list[0]
-          return list.find((c) => c.id === prev.id) || list[0]
-        })
-      })
-    loadEv()
-    loadCases()
-    const unsubEv = subscribeEvidence(loadEv)
-    const unsubTd = subscribeTakedownCases(loadCases)
-    return () => {
-      unsubEv()
-      unsubTd()
-    }
+    loadAll()
   }, [])
 
-  const anchoredCount = evidence.filter((e) => e.ots).length
+  useEffect(() => {
+    setEscalationNote(activeCase?.plan?.escalation_notes || '')
+  }, [activeCase?.id])
 
-  const startHunt = async (e) => {
+  const handleCreateTracker = async (e) => {
     e.preventDefault()
-    setBusy(true)
+    setErr('')
     setMsg('')
+    setBusy(true)
     try {
-      const plan = await runAI('takedown', {
-        platform,
-        incidentType,
-        suspectHandle: suspectHandle.trim(),
-        contextNote: contextNote.trim(),
-        vaultCount: evidence.length,
-        anchoredCount,
-      })
+      const platformObj = PLATFORMS.find((p) => p.name === platformName) || PLATFORMS[0]
+      const plan = buildDeterministicPlan(platformObj, incidentType)
       const saved = await saveTakedownCase({
-        platform,
+        platform: platformObj.name,
         incident_type: incidentType,
         plan,
         checked_steps: [],
         status: 'disusun',
-        sla_hours: Number(slaHours) || 48,
+        status_provenance: 'user_entered',
+        sla_hours: Math.min(336, Math.max(6, Number(reminderHours) || 48)),
+        initial_note: incidentNote.trim() || 'Rencana pelaporan disusun secara mandiri oleh pengguna.',
       })
-      if (optInTransparency) {
-        await submitOptInStat({ platform, incident_type: incidentType, status: 'disusun' })
-      }
-      const updated = await listTakedownCases()
-      setCases(updated)
+      setIncidentNote('')
+      setMsg('Pelacak tindak lanjut takedown berhasil dibuat dengan status DISUSUN (Dicatat Pengguna).')
+      await loadAll()
       setActiveCase(saved)
+    } catch (x) {
+      setErr(x.message || 'Gagal menyimpan catatan pelaporan.')
     } finally {
       setBusy(false)
     }
@@ -116,11 +211,35 @@ export default function Takedown() {
 
   const updateCaseStatus = async (nextStatus) => {
     if (!activeCase) return
-    const updatedCase = { ...activeCase, status: nextStatus }
+    setErr('')
+    setMsg('')
+    const check = validateStatusTransition(activeCase.status || 'disusun', nextStatus, role)
+    if (!check.valid) {
+      setErr(check.reason)
+      return
+    }
+    const prevTimeline = Array.isArray(activeCase.plan?.timeline) ? activeCase.plan.timeline : []
+    const nextPlan = {
+      ...(activeCase.plan || {}),
+      status_provenance: check.provenance,
+      timeline: [
+        ...prevTimeline,
+        {
+          at: new Date().toISOString(),
+          status: nextStatus,
+          provenance: check.provenance,
+          note:
+            check.provenance === 'institution_confirmed'
+              ? `Status ${STATUS_LABELS[nextStatus]} dicatat oleh ${role}.`
+              : `Status ${STATUS_LABELS[nextStatus]} dicatat oleh pengguna.`,
+        },
+      ],
+    }
+    const updatedCase = { ...activeCase, status: nextStatus, plan: nextPlan }
     setActiveCase(updatedCase)
     setCases((cs) => cs.map((c) => (c.id === activeCase.id ? updatedCase : c)))
-    await patchTakedownCase(activeCase.id, { status: nextStatus })
-    setMsg(`Status kasus diperbarui menjadi "${STATUS_LABELS[nextStatus]}".`)
+    await patchTakedownCase(activeCase.id, { status: nextStatus, plan: nextPlan })
+    setMsg(`Status diperbarui ke ${STATUS_LABELS[nextStatus]} (${PROVENANCE_LABELS[check.provenance]}).`)
   }
 
   const updateTicketRef = async (ticketRef) => {
@@ -129,6 +248,16 @@ export default function Takedown() {
     setActiveCase(updatedCase)
     setCases((cs) => cs.map((c) => (c.id === activeCase.id ? updatedCase : c)))
     await patchTakedownCase(activeCase.id, { ticket_ref: ticketRef })
+  }
+
+  const saveEscalationNote = async () => {
+    if (!activeCase) return
+    const nextPlan = { ...(activeCase.plan || {}), escalation_notes: escalationNote.trim() }
+    const updatedCase = { ...activeCase, plan: nextPlan }
+    setActiveCase(updatedCase)
+    setCases((cs) => cs.map((c) => (c.id === activeCase.id ? updatedCase : c)))
+    await patchTakedownCase(activeCase.id, { plan: nextPlan })
+    setMsg('Catatan eskalasi & tindak lanjut disimpan.')
   }
 
   const toggleStep = async (order) => {
@@ -141,60 +270,53 @@ export default function Takedown() {
     await patchTakedownCase(activeCase.id, { checked_steps: next })
   }
 
-  const deleteCase = async (id) => {
-    await removeTakedownCase(id)
-    const rest = cases.filter((c) => c.id !== id)
-    setCases(rest)
-    if (activeCase?.id === id) setActiveCase(rest[0] || null)
+  const confirmDelete = async () => {
+    if (!confirmDeleteId) return
+    await removeTakedownCase(confirmDeleteId)
+    setConfirmDeleteId(null)
+    setMsg('Catatan pelacakan takedown dihapus.')
+    await loadAll()
   }
 
   const plan = activeCase?.plan
   const totalSteps = plan?.steps?.length || 0
   const doneSteps = (activeCase?.checked_steps || []).length
   const progressPct = totalSteps ? Math.round((doneSteps / totalSteps) * 100) : 0
-
-  const slaDue = activeCase?.sla_due_at ? new Date(activeCase.sla_due_at) : null
-  const slaRemainingHours = slaDue ? Math.round((slaDue.getTime() - Date.now()) / 3600000) : null
-  const slaOverdue =
-    slaDue !== null &&
-    slaDue.getTime() < Date.now() &&
-    activeCase?.status !== 'selesai'
+  const provenance = plan?.status_provenance || 'user_entered'
+  const reminderDue = activeCase?.sla_due_at ? new Date(activeCase.sla_due_at) : null
+  const reminderPassed =
+    reminderDue !== null && reminderDue.getTime() < Date.now() && activeCase?.status !== 'selesai'
 
   return (
     <>
       <div className="page-head">
-        <span className="kicker">Pelacak Status Kasus, SLA &amp; Kanal Resmi (SDG 16)</span>
-        <h1>Jalur Takedown &amp; SLA</h1>
-        <p className="sub">
-          Susun langkah takedown resmi, pantau status kasus (disusun → dilapor → ditanggapi → selesai/dieskalasi), tenggat SLA, pengingat, serta tautan eskalasi ke kanal publik RI.
-        </p>
+        <div>
+          <span className="kicker">Pelaporan &amp; Tindak Lanjut Terstruktur</span>
+          <h1>Takedown &amp; Pelaporan</h1>
+          <p className="sub">
+            Susun persiapan pelaporan penghapusan konten, catat nomor tiket, dan pantau linimasa tindak lanjut secara mandiri. Amora AI tidak terhubung langsung dengan sistem kepolisian, pemerintah, atau platform.
+          </p>
+        </div>
       </div>
 
+      {err && <p className="err" role="alert">{err}</p>}
       {msg && <p className="ok" role="status">{msg}</p>}
 
-      <form className="card panel-form td-form" onSubmit={startHunt}>
-        <div className="td-vault-bar">
+      {/* LANGKAH 1 & 2 — DETAIL INSIDEN & PLATFORM TUJUAN */}
+      <form className="card panel-form" onSubmit={handleCreateTracker}>
+        <div className="card-head-row">
           <div>
-            <strong>Kesiapan Brankas Pra-Forensik:</strong>{' '}
-            <span>{evidence.length} berkas ber-hash SHA-256 ({anchoredCount} tersegel OpenTimestamps)</span>
+            <span className="layer-num">Langkah 1 &amp; 2 — Detail Insiden &amp; Tujuan Pelaporan</span>
+            <h2>Buat Catatan Pelaporan Baru</h2>
           </div>
-          <Link to="/app/brankas" className="btn-soft sm">
-            {evidence.length ? 'Kelola Brankas' : 'Amankan bukti dulu'}
+          <Link to="/app/brankas" className="btn-secondary sm">
+            Brankas: {evidence.length} Bukti
           </Link>
         </div>
 
-        <div className="grid3 td-inputs">
+        <div className="grid3">
           <label>
-            Platform penyebaran / ancaman
-            <select value={platform} onChange={(e) => setPlatform(e.target.value)}>
-              {PLATFORMS.map((p) => (
-                <option key={p} value={p}>{p}</option>
-              ))}
-            </select>
-          </label>
-
-          <label>
-            Kategori insiden KBGO
+            1. Kategori Insiden KBGO
             <select value={incidentType} onChange={(e) => setIncidentType(e.target.value)}>
               {INCIDENTS.map((inc) => (
                 <option key={inc} value={inc}>{inc}</option>
@@ -203,182 +325,116 @@ export default function Takedown() {
           </label>
 
           <label>
-            Target Tenggat SLA (jam)
+            2. Platform Tujuan Pelaporan
+            <select value={platformName} onChange={(e) => setPlatformName(e.target.value)}>
+              {PLATFORMS.map((p) => (
+                <option key={p.name} value={p.name}>{p.name}</option>
+              ))}
+            </select>
+          </label>
+
+          <label>
+            Pengingat Tindak Lanjut Pribadi (jam)
             <input
               type="number"
               min={6}
               max={336}
-              value={slaHours}
-              onChange={(e) => setSlaHours(e.target.value)}
+              value={reminderHours}
+              onChange={(e) => setReminderHours(e.target.value)}
             />
           </label>
         </div>
 
-        <div className="grid2 td-inputs">
-          <label>
-            Username / pola akun publik pelaku (opsional)
-            <input
-              value={suspectHandle}
-              onChange={(e) => setSuspectHandle(e.target.value)}
-              placeholder="Contoh: @nama_akun_pelaku (tanpa data pribadi Anda)"
-            />
-          </label>
-          <label>
-            Konteks singkat non-pribadi (opsional)
-            <input
-              value={contextNote}
-              onChange={(e) => setContextNote(e.target.value)}
-              placeholder="Contoh: tautan disebar di grup terbuka"
-            />
-          </label>
-        </div>
-
-        <label className="td-step" style={{ cursor: 'pointer' }}>
+        <label>
+          Catatan Singkat Awal (opsional — hanya disimpan untuk catatan Anda)
           <input
-            type="checkbox"
-            checked={optInTransparency}
-            onChange={(e) => setOptInTransparency(e.target.checked)}
+            value={incidentNote}
+            onChange={(e) => setIncidentNote(e.target.value)}
+            placeholder="Contoh: Konten diunggah pada akun publik, tautan telah disimpan di Brankas."
           />
-          <span>
-            <strong>Opt-in Statistik Anonim Transparansi:</strong> Izinkan kategori platform &amp; status (tanpa data pribadi) dihitung dalam agregat publik (hanya tampil jika ≥5 kasus).
-          </span>
         </label>
 
-        <div className="td-submit-row">
-          <small className="sub">Privasi terjaga: PII otomatis disamarkan sebelum diproses.</small>
-          <button className="btn lg" disabled={busy}>
-            {busy ? 'Menyusun Rencana…' : 'Susun Rencana & Pelacak SLA'}
+        <div className="form-actions-between">
+          <small className="sub">
+            Pengingat waktu bersifat pribadi untuk membantu Anda mengecek ulang laporan, bukan jaminan waktu respons hukum dari platform atau instansi.
+          </small>
+          <button type="submit" className="btn-primary" disabled={busy}>
+            {busy ? 'Menyimpan…' : 'Buat Daftar Periksa & Pelacak'}
           </button>
         </div>
       </form>
 
-      {cases.length > 0 && !busy && (
-        <div className="td-history">
-          <span className="nav-label">Riwayat Kasus Takedown ({cases.length})</span>
-          <div className="td-history-pills">
+      {/* RIWAYAT KASUS TAKEDOWN */}
+      {cases.length > 0 && (
+        <section style={{ marginTop: '1.5rem' }}>
+          <span className="detail-label">Daftar Catatan Pelaporan ({cases.length})</span>
+          <div className="td-history-pills" style={{ marginTop: '0.5rem' }}>
             {cases.map((c) => (
               <div key={c.id} className={`td-case-pill ${activeCase?.id === c.id ? 'active' : ''}`}>
                 <button type="button" onClick={() => setActiveCase(c)}>
-                  {c.platform} · {STATUS_LABELS[c.status || 'disusun']} · {(c.checked_steps || []).length}/{c.plan?.steps?.length || 0}
+                  {c.platform} · {STATUS_LABELS[c.status || 'disusun']}
                 </button>
                 <button
                   type="button"
                   className="td-pill-del"
-                  title="Hapus kasus ini"
-                  onClick={() => deleteCase(c.id)}
+                  title="Hapus catatan ini"
+                  aria-label={`Hapus catatan ${c.platform}`}
+                  onClick={() => setConfirmDeleteId(c.id)}
                 >
-                  ×
+                  <Trash2 size={13} aria-hidden="true" />
                 </button>
               </div>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
-      {activeCase && plan && !busy && (
-        <div className="td-results">
-          {/* Pelacak Status Kasus & Pengingat SLA */}
-          <section className={`card ${slaOverdue ? 'verify-card bad' : ''}`}>
-            <div className="item-head" style={{ flexWrap: 'wrap', gap: '0.5rem' }}>
+      {activeCase && plan && (
+        <div className="td-results" style={{ marginTop: '1.25rem' }}>
+          {/* LANGKAH 3 — PERSIAPAN LAPORAN & CHECKLIST */}
+          <section className="card">
+            <div className="card-head-row">
               <div>
-                <span className="layer-num">Pelacak Status &amp; Tenggat SLA</span>
-                <h3>Status Saat Ini: {STATUS_LABELS[activeCase.status || 'disusun']}</h3>
+                <span className="layer-num">Langkah 3 — Persiapan Laporan &amp; Daftar Periksa</span>
+                <h3>{plan.policy_name || activeCase.platform}</h3>
+                <p className="sub">{activeCase.incident_type}</p>
               </div>
-              <span className={`ai-pill ${plan.ai_label === 'SIMULASI' ? 'sim' : 'ai'}`}>
-                {plan.ai_label || (plan.demo ? 'SIMULASI' : 'AI')}
+              <span className="status-pill info">
+                {doneSteps}/{totalSteps} langkah ({progressPct}%)
               </span>
             </div>
 
-            {slaOverdue ? (
-              <div className="alert" role="alert" style={{ margin: '0.75rem 0' }}>
-                <strong>Pengingat SLA Terlewati!</strong> Tenggat respons ({slaDue.toLocaleString('id-ID')}) telah lewat.
-                Disarankan segera mengubah status ke <strong>Dieskalasi</strong> dan menghubungi kanal resmi di bawah.
-              </div>
-            ) : (
-              slaDue && (
-                <p className="sub">
-                  Tenggat SLA: <strong>{slaDue.toLocaleString('id-ID')}</strong>{' '}
-                  ({slaRemainingHours >= 0 ? `sisa ±${slaRemainingHours} jam` : 'lewat tenggat'})
-                </p>
-              )
-            )}
-
-            <div className="btns" style={{ marginTop: '0.75rem', flexWrap: 'wrap' }}>
-              {CASE_STATUSES.map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  className={activeCase.status === st ? 'btn sm' : 'ghost sm'}
-                  onClick={() => updateCaseStatus(st)}
-                >
-                  {STATUS_LABELS[st]}
-                </button>
-              ))}
+            <div className="progress-track" aria-hidden="true" style={{ margin: '0.75rem 0 1rem' }}>
+              <div className="progress-fill" style={{ width: `${progressPct}%` }} />
             </div>
 
-            <div className="grid2" style={{ marginTop: '1rem' }}>
-              <label>
-                Nomor Tiket Laporan Platform / Instansi
-                <input
-                  value={activeCase.ticket_ref || ''}
-                  onChange={(e) => updateTicketRef(e.target.value)}
-                  placeholder="Contoh: IG-982341 / KOMDIGI-2026-..."
-                />
-              </label>
-              <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', gap: '0.4rem' }}>
-                <span className="nav-label">Tautan Eskalasi Resmi</span>
-                <div className="btns">
-                  <a href={config.publicChannels.komdigi} target="_blank" rel="noopener noreferrer" className="ghost sm">
-                    Aduan Komdigi →
-                  </a>
-                  <a href={config.publicChannels.sapa129} target="_blank" rel="noopener noreferrer" className="ghost sm">
-                    SAPA 129 →
-                  </a>
-                  <a href={config.publicChannels.patroliSiber} target="_blank" rel="noopener noreferrer" className="ghost sm">
-                    Patroli Siber Polri →
-                  </a>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Interactive Step-by-Step Takedown Tracker */}
-          <section className="card">
-            <div className="td-tracker-head">
-              <div>
-                <span className="layer-num">Daftar Periksa Takedown</span>
-                <h3>{plan.platform_summary.policy_name}</h3>
-              </div>
-              <div className="td-progress-meta">
-                <strong>{doneSteps}/{totalSteps} langkah ({progressPct}%)</strong>
-                <div className="score-bar td-bar" aria-hidden="true">
-                  <div className="score-fill" style={{ width: `${progressPct}%` }} />
-                </div>
-              </div>
-            </div>
-
-            <div className="td-step-list">
-              {plan.steps.map((st) => {
+            <div className="list">
+              {(plan.steps || []).map((st) => {
                 const checked = (activeCase.checked_steps || []).includes(st.order)
                 return (
-                  <div key={st.order} className={`td-step ${checked ? 'checked' : ''}`}>
+                  <div key={st.order} className={`check-card ${checked ? 'checked' : ''}`}>
                     <input
                       type="checkbox"
-                      id={`step-${st.order}`}
+                      id={`td-step-${st.order}`}
                       checked={checked}
                       onChange={() => toggleStep(st.order)}
                     />
-                    <div className="td-step-body">
-                      <div className="td-step-top">
-                        <span className="tag">{st.phase}</span>
-                        <label htmlFor={`step-${st.order}`} className="td-step-title">
+                    <div style={{ flex: 1 }}>
+                      <div className="check-card-top">
+                        <span className="meta-chip">{st.phase}</span>
+                        <label htmlFor={`td-step-${st.order}`} style={{ fontWeight: 600, cursor: 'pointer' }}>
                           {st.order}. {st.title}
                         </label>
                       </div>
-                      <p>{st.instruction}</p>
-                      {st.target_url && st.target_url.startsWith('http') && (
-                        <a href={st.target_url} target="_blank" rel="noopener noreferrer" className="td-ext-link">
-                          Buka tautan resmi →
+                      <p className="sub" style={{ margin: '0.25rem 0 0' }}>{st.instruction}</p>
+                      {st.target_url && st.target_url.startsWith('https://') && (
+                        <a
+                          href={st.target_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="ext-link"
+                        >
+                          Buka tautan resmi <ExternalLink size={13} aria-hidden="true" />
                         </a>
                       )}
                     </div>
@@ -388,30 +444,141 @@ export default function Takedown() {
             </div>
           </section>
 
-          <section>
-            <h2 className="section-title">Kanal Pelaporan Resmi</h2>
+          {/* LANGKAH 4 — LINIMASA TINDAK LANJUT & SUMBER STATUS */}
+          <section className="card" style={{ marginTop: '1rem' }}>
+            <div className="card-head-row">
+              <div>
+                <span className="layer-num">Langkah 4 — Linimasa &amp; Status Tindak Lanjut</span>
+                <h3>Status: {STATUS_LABELS[activeCase.status || 'disusun']}</h3>
+              </div>
+              <span className={`status-pill ${provenance === 'institution_confirmed' ? 'good' : 'info'}`}>
+                <ShieldCheck size={14} aria-hidden="true" />
+                Sumber: {PROVENANCE_LABELS[provenance]}
+              </span>
+            </div>
+
+            <div className="notice-info" style={{ margin: '0.75rem 0' }}>
+              <Clock size={16} aria-hidden="true" className="notice-icon" />
+              <div>
+                <strong>
+                  {reminderPassed
+                    ? 'Pengingat Tindak Lanjut Pribadi Telah Lewat'
+                    : 'Pengingat Tindak Lanjut Pribadi'}
+                </strong>
+                <p>
+                  Target cek ulang pribadi: <strong>{reminderDue ? reminderDue.toLocaleString('id-ID') : '-'}</strong>.
+                  Pengingat ini hanya alat bantu pribadi — bukan jaminan tenggat respons resmi dari platform atau instansi pemerintah.
+                </p>
+              </div>
+            </div>
+
+            <div style={{ marginTop: '0.75rem' }}>
+              <span className="detail-label">Alur Status: DISUSUN → DILAPOR → DITANGGAPI → SELESAI / DIEKSKALASI</span>
+              <div className="btns" style={{ marginTop: '0.5rem' }}>
+                {CASE_STATUSES.map((st) => {
+                  const isCurrent = (activeCase.status || 'disusun') === st
+                  const validation = validateStatusTransition(activeCase.status || 'disusun', st, role)
+                  return (
+                    <button
+                      key={st}
+                      type="button"
+                      className={isCurrent ? 'btn-primary sm' : 'btn-secondary sm'}
+                      disabled={!isCurrent && !validation.valid}
+                      title={!validation.valid ? validation.reason : `Ubah ke ${STATUS_LABELS[st]}`}
+                      onClick={() => updateCaseStatus(st)}
+                    >
+                      {isCurrent && <CheckCircle2 size={14} aria-hidden="true" />}
+                      {STATUS_LABELS[st]}
+                    </button>
+                  )
+                })}
+              </div>
+              <small className="sub" style={{ display: 'block', marginTop: '0.4rem' }}>
+                {role === 'korban'
+                  ? 'Sebagai Pelapor/Korban, Anda dapat mencatat status DISUSUN, DILAPOR, dan DIEKSKALASI (Dicatat Pengguna). Status DITANGGAPI dan SELESAI memerlukan konfirmasi Pendamping/Petugas terverifikasi agar tidak rancu dengan konfirmasi lembaga resmi.'
+                  : 'Sebagai Pendamping terverifikasi, Anda dapat mencatat pembaruan konfirmasi lembaga sesuai progres pendampingan.'}
+              </small>
+            </div>
+
+            <div className="grid2" style={{ marginTop: '1rem' }}>
+              <label>
+                Nomor Tiket / Referensi Laporan (opsional)
+                <input
+                  value={activeCase.ticket_ref || ''}
+                  onChange={(e) => updateTicketRef(e.target.value)}
+                  placeholder="Contoh: KOMDIGI-2026-XXXX atau ID Tiket Platform"
+                />
+              </label>
+              <label>
+                Catatan Eskalasi &amp; Tindak Lanjut Pribadi
+                <div className="hash-copy-row">
+                  <input
+                    value={escalationNote}
+                    onChange={(e) => setEscalationNote(e.target.value)}
+                    placeholder="Catat hasil tindak lanjut atau rencana eskalasi…"
+                  />
+                  <button type="button" className="btn-secondary sm" onClick={saveEscalationNote}>
+                    Simpan
+                  </button>
+                </div>
+              </label>
+            </div>
+
+            {Array.isArray(plan.timeline) && plan.timeline.length > 0 && (
+              <div style={{ marginTop: '1rem' }}>
+                <span className="detail-label">Riwayat Perubahan Status</span>
+                <ul className="timeline-list">
+                  {plan.timeline.map((ev, idx) => (
+                    <li key={idx}>
+                      <strong>{STATUS_LABELS[ev.status] || ev.status}</strong>{' '}
+                      <span className="meta-chip">{PROVENANCE_LABELS[ev.provenance] || 'Dicatat Pengguna'}</span>
+                      <span className="sub"> · {new Date(ev.at).toLocaleString('id-ID')}</span>
+                      {ev.note && <div className="sub">{ev.note}</div>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+
+          {/* KANAL PELAPORAN RESMI */}
+          <section style={{ marginTop: '1.25rem' }}>
+            <h2>Tautan Kanal Pelaporan Resmi</h2>
             <div className="grid2">
-              {plan.official_channels.map((ch, idx) => (
-                <article key={idx} className="card td-channel">
-                  <div>
-                    <div className="td-channel-top">
-                      <span className={`status-pill ${ch.category === 'publik_ri' ? 'good' : 'accent'}`}>
-                        {CATEGORY_LABEL[ch.category] || ch.category}
-                      </span>
-                      <small>{ch.status_note}</small>
-                    </div>
-                    <h3>{ch.name}</h3>
-                    <p>{ch.purpose}</p>
-                  </div>
-                  {ch.url && ch.url.startsWith('http') && (
-                    <a href={ch.url} target="_blank" rel="noopener noreferrer" className="ghost sm td-channel-btn">
-                      Kunjungi Kanal Resmi →
+              {(plan.official_channels || []).map((ch, idx) => (
+                <article key={idx} className="card">
+                  <h3>{ch.name}</h3>
+                  <p className="sub">{ch.purpose}</p>
+                  {ch.url && ch.url.startsWith('https://') && (
+                    <a href={ch.url} target="_blank" rel="noopener noreferrer" className="ext-link">
+                      Kunjungi Situs Resmi <ExternalLink size={13} aria-hidden="true" />
                     </a>
                   )}
                 </article>
               ))}
             </div>
           </section>
+        </div>
+      )}
+
+      {/* Dialog Konfirmasi Hapus */}
+      {confirmDeleteId && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="del-td-title">
+          <div className="modal-card">
+            <div className="modal-head">
+              <AlertTriangle size={20} className="text-danger" aria-hidden="true" />
+              <h3 id="del-td-title">Hapus Catatan Pelaporan?</h3>
+            </div>
+            <p>Catatan pelacakan takedown dan riwayat linimasa untuk kasus ini akan dihapus dari daftar Anda.</p>
+            <div className="modal-actions">
+              <button type="button" className="btn-secondary" onClick={() => setConfirmDeleteId(null)}>
+                Batal
+              </button>
+              <button type="button" className="btn-danger" onClick={confirmDelete}>
+                Ya, Hapus Catatan
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </>

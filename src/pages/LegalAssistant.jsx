@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Search, ExternalLink, BookOpen } from 'lucide-react'
 import { searchLegalCorpus } from '../lib/legal.js'
 
 export default function LegalAssistant() {
@@ -20,51 +21,70 @@ export default function LegalAssistant() {
   return (
     <>
       <div className="page-head">
-        <span className="kicker">SDG 16 · Akses Keadilan Bersumber Resmi</span>
-        <h1>Asisten Hukum Bersumber</h1>
-        <p className="sub">
-          Mencari rujukan pasal HANYA dari tabel <code>legal_corpus</code> yang telah diisi dari sumber resmi pemerintah (JDIH/Lembaran Negara RI). Jika korpus kosong atau tidak ada pasal yang cocok, sistem wajib menjawab &ldquo;tidak ditemukan&rdquo;.
-        </p>
+        <div>
+          <span className="kicker">Rujukan Hukum Resmi Terverifikasi</span>
+          <h1>Pencarian Rujukan Hukum</h1>
+          <p className="sub">
+            Telusuri rujukan pasal dan peraturan hanya dari korpus resmi terverifikasi (<code>legal_corpus</code>). Fitur ini tidak menggunakan AI generatif untuk mengarang pasal atau tautan hukum.
+          </p>
+        </div>
       </div>
 
       <form className="card panel-form" onSubmit={handleSearch}>
-        <label className="full">
-          Kata kunci kejadian atau topik hukum (tanpa data pribadi)
+        <label>
+          Kata kunci kejadian atau ketentuan hukum (tanpa data pribadi)
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Contoh: pemerasan konten intim, ancaman elektronik, doxxing"
+            placeholder="Contoh: kekerasan seksual berbasis elektronik, pemerasan, informasi elektronik"
             required
           />
         </label>
-        <button type="submit" className="btn lg" disabled={busy || !query.trim()}>
-          {busy ? 'Mencari di Korpus Resmi…' : 'Cari Rujukan Pasal'}
-        </button>
+        <div className="form-actions-end">
+          <button type="submit" className="btn-primary" disabled={busy || !query.trim()}>
+            <Search size={16} aria-hidden="true" />
+            {busy ? 'Mencari di Korpus Resmi…' : 'Cari Rujukan Resmi'}
+          </button>
+        </div>
       </form>
 
       {result && (
         <section style={{ marginTop: '1.25rem' }} aria-live="polite">
           {!result.found ? (
             <div className="card verify-card neutral" role="status">
-              <h3>Tidak ditemukan</h3>
-              <p>{result.message}</p>
-              {result.corpusEmpty && (
-                <small className="note" style={{ display: 'block', marginTop: '0.5rem' }}>
-                  Administrator dapat mengisi korpus resmi menggunakan skrip <code>scripts/import_legal_corpus.mjs</code> setelah melengkapi berkas dari sumber JDIH resmi.
-                </small>
-              )}
+              <div className="card-head-row">
+                <h3>Tidak ditemukan rujukan resmi yang sesuai.</h3>
+                <BookOpen size={18} aria-hidden="true" className="text-muted" />
+              </div>
+              <p className="sub">
+                Amora AI hanya menampilkan ketentuan hukum yang telah diverifikasi dan dimuat pada tabel <code>legal_corpus</code> dengan tautan sumber resmi HTTPS.
+              </p>
             </div>
           ) : (
             <div className="list">
               {result.matches.map((m) => (
                 <article key={m.id || `${m.law_code}-${m.article_ref}`} className="card">
-                  <span className="layer-num">{m.law_code}</span>
-                  <h3>{m.law_name} — {m.article_ref}</h3>
+                  <div className="card-head-row">
+                    <div>
+                      <span className="layer-num">{m.law_code || 'Rujukan Resmi'}</span>
+                      <h3>{m.law_name} — {m.article_ref}</h3>
+                    </div>
+                    {m.verified_at && (
+                      <span className="meta-chip">
+                        Terverifikasi: {new Date(m.verified_at).toLocaleDateString('id-ID')}
+                      </span>
+                    )}
+                  </div>
                   {m.title && <p><strong>{m.title}</strong></p>}
                   <p>{m.article_text}</p>
                   {m.summary && <p className="sub">{m.summary}</p>}
-                  <a href={m.official_url} target="_blank" rel="noopener noreferrer" className="td-ext-link">
-                    Buka Tautan Sumber Resmi →
+                  <a
+                    href={m.official_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ext-link"
+                  >
+                    Buka Tautan Sumber Resmi <ExternalLink size={13} aria-hidden="true" />
                   </a>
                 </article>
               ))}

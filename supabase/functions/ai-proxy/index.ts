@@ -1,4 +1,4 @@
-// Supabase Edge Function (Deno) — Amora AI Proxy (Terenkripsi & Terverifikasi JWT)
+// Supabase Edge Function (Deno) — AI Case Preparation Assistant Proxy
 // Penegakan keamanan server:
 // 1. Verifikasi JWT pengguna via Supabase Auth (401 jika tidak valid)
 // 2. Rate limit per pengguna (sliding window, 429 jika melebihi batas)
@@ -53,20 +53,21 @@ function redactPII(input: unknown): string {
   return text
 }
 
-const POLICY = `KEBIJAKAN KESELAMATAN AMORA AI:
-- Jangan pernah menyarankan membayar uang tebusan atau mengirim konten tambahan ke pelaku.
-- Jangan memprovokasi pelaku sebelum bukti diamankan.
-- DILARANG mengarang nomor pasal hukum di luar korpus resmi yang diberikan pada prompt. Jika tidak ada pasal yang cocok dalam korpus yang diberikan, tulis "tidak ditemukan dalam korpus hukum resmi".
-- Hormati asas praduga tak bersalah. Ini alat pra-forensik, bukan nasihat hukum. Jawab dalam Bahasa Indonesia.`
+const POLICY = `KEBIJAKAN KESELAMATAN AI CASE PREPARATION ASSISTANT (AMORA AI):
+- Tugas Anda HANYA merapikan kronologi kejadian, menyusun draf laporan awal yang dapat diedit, dan membuat daftar periksa persiapan pelaporan.
+- DILARANG menentukan kesalahan atau membuat putusan hukum.
+- DILARANG mendiagnosis kondisi kesehatan mental.
+- DILARANG menjamin keberhasilan takedown atau proses hukum.
+- DILARANG membuat pesan balasan untuk pelaku.
+- DILARANG mengarang nomor pasal atau undang-undang di luar rujukan resmi terverifikasi yang diberikan pada prompt.
+- Jawab dalam Bahasa Indonesia yang tenang, objektif, dan jelas.`
 
 function getGroqKey(): string {
   return Deno.env.get('GROQ_API_KEY') || ''
 }
 
 function getAllowedModels(): string[] {
-  const raw =
-    Deno.env.get('GROQ_MODELS') ||
-    'openai/gpt-oss-120b,openai/gpt-oss-20b,openai/gpt-oss-safeguard-20b,qwen/qwen3.8-27b'
+  const raw = Deno.env.get('GROQ_MODELS') || 'openai/gpt-oss-20b,qwen/qwen3.8-27b'
   return raw
     .split(',')
     .map((s) => s.trim())
@@ -95,12 +96,12 @@ async function chat(preferredModel: string, system: string, user: string, schema
         ],
         response_format: {
           type: 'json_schema',
-          json_schema: { name: 'out', strict: true, schema },
+          json_schema: { name: 'case_prep_out', strict: true, schema },
         },
       }
       if (chosen.startsWith('qwen/')) {
         body.reasoning_effort = 'none'
-        body.max_completion_tokens = 2000
+        body.max_completion_tokens = 1800
       }
 
       const r = await fetch(`${GROQ_BASE_URL}/chat/completions`, {
@@ -131,7 +132,7 @@ async function chat(preferredModel: string, system: string, user: string, schema
       lastErr = err instanceof Error ? err : new Error('Gagal memanggil AI')
     }
   }
-  throw lastErr || new Error('Layanan analisis sementara tidak tersedia')
+  throw lastErr || new Error('Layanan AI sementara tidak tersedia')
 }
 
 const obj = (properties: Record<string, unknown>) => ({
@@ -143,128 +144,32 @@ const obj = (properties: Record<string, unknown>) => ({
 const str = { type: 'string' }
 const arr = (items: Record<string, unknown>) => ({ type: 'array', items })
 
-const HUD_SCHEMA = obj({
-  tactics: arr(obj({ name: str, desc: str })),
-  delik: obj({ pasal: str, ringkasan: str }),
-  scripts: arr(str),
+const CASE_PREP_SCHEMA = obj({
+  organized_chronology: arr(obj({ step: str, detail: str })),
+  draft_report: str,
+  preparation_checklist: arr(str),
+  disclaimer: str,
 })
-const ESC_SCHEMA = obj({ active: { type: 'boolean' }, reason: str })
-const TRIAL_SCHEMA = obj({
-  score: { type: 'integer' },
-  objections: arr(obj({ issue: str, severity: { type: 'string', enum: ['rendah', 'sedang', 'tinggi'] } })),
-  patches: arr(obj({ action: str, urgency: str })),
-})
-const SANDBOX_SCHEMA = obj({
-  code: str,
-  output: str,
-  merkle_root: str,
-})
-const TAKEDOWN_SCHEMA = obj({
-  platform_summary: obj({ platform: str, policy_name: str, estimated_sla: str, key_rule: str }),
-  official_channels: arr(
-    obj({
-      name: str,
-      category: { type: 'string', enum: ['platform', 'publik_ri', 'proteksi_hash'] },
-      url: str,
-      status_note: str,
-      purpose: str,
-    })
-  ),
-  evidence_requirements: arr(obj({ item: str, mandatory: { type: 'boolean' }, tip: str })),
-  steps: arr(
-    obj({
-      order: { type: 'integer' },
-      phase: { type: 'string', enum: ['Pra-Pelaporan', 'Takedown Platform', 'Kanal Publik RI', 'Eskalasi & Arsip'] },
-      title: str,
-      instruction: str,
-      target_url: str,
-    })
-  ),
-  account_intel: obj({ checked: { type: 'boolean' }, handle_note: str, permanent_id_guide: str, disclaimer: str }),
-  sources: arr(obj({ title: str, url: str })),
-})
-
-function sanitizeEvidenceList(raw: unknown) {
-  if (!Array.isArray(raw)) return []
-  return raw.slice(0, 100).map((e) => ({
-    sha256: typeof e?.sha256 === 'string' ? e.sha256.replace(/[^0-9a-fA-F]/g, '').slice(0, 64) : '',
-    captured_at: typeof e?.captured_at === 'string' ? e.captured_at.slice(0, 40) : '',
-    mime: typeof e?.mime === 'string' ? e.mime.slice(0, 80) : '',
-  }))
-}
 
 const modes: Record<string, (body: Record<string, unknown>) => Promise<Record<string, unknown>>> = {
-  async hud({ text, corpusContext }) {
-    const safeText = redactPII(String(text || '').slice(0, 3000))
-    const safeCorpus = corpusContext ? `\nKORPUS HUKUM TERSEDIA:\n${String(corpusContext).slice(0, 3000)}` : '\nKORPUS HUKUM TERSEDIA: (kosong — wajib tulis "tidak ditemukan dalam korpus hukum resmi" pada field pasal)'
-    const [a, b] = await Promise.all([
-      chat(
-        'openai/gpt-oss-20b',
-        `Analisis pesan ancaman berikut. Identifikasi taktik tekanan, cocokkan HANYA dengan pasal yang ada di KORPUS HUKUM TERSEDIA (jika kosong atau tidak cocok, tulis "tidak ditemukan dalam korpus hukum resmi"), dan berikan TEPAT 3 balasan "beli waktu" yang aman.${safeCorpus}`,
-        safeText,
-        HUD_SCHEMA
-      ),
-      chat(
-        'openai/gpt-oss-safeguard-20b',
-        'Klasifikasikan: active=true hanya jika ada tanda krisis psikologis berat atau ancaman fisik langsung. reason berisi alasan singkat (kosong jika tidak aktif).',
-        safeText,
-        ESC_SCHEMA
-      ),
-    ])
-    return {
-      ...a.data,
-      escalation: b.data,
-      latency_ms: Math.max(a.ms, b.ms),
-      ai_label: 'AI',
-      pii_redacted: true,
-    }
-  },
-
-  async sandbox({ evidence }) {
-    const safeEv = sanitizeEvidenceList(evidence)
-    const res = await chat(
-      'openai/gpt-oss-20b',
-      'Tulis skrip Python ringkas yang menghitung Merkle root SHA-256 (sha256(bytes(kiri)+bytes(kanan)), simpul ganjil diduplikasi), cek urutan waktu/jeda >48 jam, dan jam puncak dari data bukti berikut. Isi field merkle_root dengan hex 64 karakter hasil perhitungan.',
-      JSON.stringify(safeEv),
-      SANDBOX_SCHEMA
-    )
-    return { ...res.data, latency_ms: res.ms, ai_label: 'AI', pii_redacted: true }
-  },
-
-  async trial({ note, evidence, corpusContext }) {
-    const safeNote = redactPII(String(note || '').slice(0, 3000))
-    const safeEv = sanitizeEvidenceList(evidence)
-    const safeCorpus = corpusContext ? `\nKORPUS HUKUM:\n${String(corpusContext).slice(0, 3000)}` : '\nKORPUS HUKUM: (kosong — jangan mengarang pasal)'
-    const res = await chat(
-      'openai/gpt-oss-120b',
-      `Evaluasi kelengkapan pembuktian secara skeptis dan objektif. Hitung skor kesiapan 0-100, daftar celah pembuktian, dan aksi tambalan mendesak. Jangan mengarang pasal di luar korpus.${safeCorpus}`,
-      `Ringkasan kejadian: ${safeNote}\nMetadata bukti: ${JSON.stringify(safeEv)}`,
-      TRIAL_SCHEMA
-    )
-    return { ...res.data, latency_ms: res.ms, ai_label: 'AI', pii_redacted: true }
-  },
-
-  async takedown({ platform, incidentType, suspectHandle, contextNote }) {
-    const cleanPlatform = redactPII(String(platform || 'Instagram / Meta').slice(0, 80))
-    const cleanIncident = redactPII(String(incidentType || 'NCII').slice(0, 120))
-    const handle = String(suspectHandle || '').trim().replace(/[^\w.@/-]/g, '').slice(0, 64)
-    const cleanNote = redactPII(String(contextNote || '').slice(0, 350))
+  async case_prep({ chronology, platform, incidentType, corpusContext }) {
+    const safeChronology = redactPII(String(chronology || '').slice(0, 3500))
+    const safePlatform = redactPII(String(platform || 'Platform Digital').slice(0, 80))
+    const safeIncident = redactPII(String(incidentType || 'Insiden KBGO').slice(0, 120))
+    const safeCorpus = corpusContext
+      ? `\nRUJUKAN RESMI TERVERIFIKASI:\n${String(corpusContext).slice(0, 2500)}`
+      : '\nRUJUKAN RESMI TERVERIFIKASI: (kosong — JANGAN menyebut nomor pasal atau undang-undang tertentu).'
 
     const res = await chat(
       'openai/gpt-oss-20b',
-      'Susun panduan takedown resmi platform sasaran beserta kanal publik RI (aduankonten.id, sapakemenpppa.id, patrolisiber.id, stopncii.org). Sertakan disclaimer asas praduga tak bersalah.',
-      `Platform: ${cleanPlatform}\nJenis Kasus: ${cleanIncident}\nUsername Publik: ${handle || '(tidak diisi)'}\nKonteks: ${cleanNote || '-'}`,
-      TAKEDOWN_SCHEMA
+      `Susun kronologi kejadian yang rapi dari cerita pelapor, buat draf laporan awal yang objektif dan dapat diedit, serta berikan 4-6 poin daftar periksa persiapan bukti & pelaporan.${safeCorpus}`,
+      `Platform: ${safePlatform}\nKategori: ${safeIncident}\nKronologi (PII telah disamarkan):\n${safeChronology}`,
+      CASE_PREP_SCHEMA
     )
     return {
       ...res.data,
-      pipeline: {
-        step1_ms: 0,
-        step2_ms: res.ms,
-        total_ms: res.ms,
-        tool_calls: 1,
-        verified_at: new Date().toISOString(),
-      },
+      redacted_input: safeChronology,
+      latency_ms: res.ms,
       ai_label: 'AI',
       pii_redacted: true,
     }
@@ -280,7 +185,6 @@ Deno.serve(async (req: Request) => {
     })
   }
 
-  // 1. Verifikasi JWT pengguna secara ketat
   const authHeader = req.headers.get('Authorization') || ''
   const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
   if (!token) {
@@ -310,7 +214,6 @@ Deno.serve(async (req: Request) => {
     })
   }
 
-  // 2. Rate limit per pengguna
   const rl = checkRateLimit(userData.user.id)
   if (!rl.allowed) {
     return new Response(JSON.stringify({ error: 'Terlalu banyak permintaan AI. Silakan tunggu sebentar.' }), {
@@ -330,7 +233,6 @@ Deno.serve(async (req: Request) => {
     })
   }
 
-  // 3. Validasi JSON input (tanpa log isi pesan!)
   try {
     const body = await req.json()
     if (!body || typeof body !== 'object') {
@@ -353,8 +255,7 @@ Deno.serve(async (req: Request) => {
       headers: { ...CORS, 'Content-Type': 'application/json' },
     })
   } catch {
-    // Jangan pernah melog isi payload/pesan pengguna
-    return new Response(JSON.stringify({ error: 'Gagal memproses analisis AI.' }), {
+    return new Response(JSON.stringify({ error: 'Gagal memproses permintaan AI.' }), {
       status: 502,
       headers: { ...CORS, 'Content-Type': 'application/json' },
     })

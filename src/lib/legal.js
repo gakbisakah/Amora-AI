@@ -1,6 +1,7 @@
-// Asisten Hukum Bersumber — HANYA mengutip pasal dari tabel `legal_corpus` dengan tautan resmi.
-// DILARANG mengarang isi pasal. Bila korpus kosong atau tidak ada entri resmi yang cocok,
-// fungsi wajib mengembalikan status `notFound: true` dengan pesan "tidak ditemukan".
+// Pencarian Rujukan Hukum Resmi — HANYA mengutip pasal dari tabel `legal_corpus` dengan tautan resmi HTTPS.
+// DILARANG mengarang nomor pasal, ketentuan hukum, atau tautan.
+// Bila korpus kosong atau tidak ada kecocokan, wajib mengembalikan:
+// "Tidak ditemukan rujukan resmi yang sesuai."
 
 import config from '../../config.json'
 import { supabase } from './supabase.js'
@@ -31,8 +32,9 @@ export async function fetchLegalCorpus() {
 }
 
 /**
- * Cari pasal hukum yang relevan HANYA dari korpus yang telah terverifikasi (bukan TODO_ISI_DARI_SUMBER_RESMI).
- * Jika korpus kosong atau tidak ada kecocokan, mengembalikan `{ found: false, message: 'tidak ditemukan', matches: [] }`.
+ * Cari rujukan hukum resmi HANYA dari korpus yang telah terverifikasi.
+ * Jika korpus kosong atau tidak ada kecocokan, mengembalikan:
+ * "Tidak ditemukan rujukan resmi yang sesuai."
  */
 export function queryCorpusEntries(corpusRows, queryText) {
   const verified = (Array.isArray(corpusRows) ? corpusRows : []).filter(isOfficialCorpusEntry)
@@ -40,7 +42,7 @@ export function queryCorpusEntries(corpusRows, queryText) {
     return {
       found: false,
       corpusEmpty: true,
-      message: 'Tidak ditemukan: korpus hukum resmi belum terisi. Jalankan skrip impor dari sumber resmi pemerintah (JDIH/peraturan.bpk.go.id).',
+      message: 'Tidak ditemukan rujukan resmi yang sesuai.',
       matches: [],
     }
   }
@@ -55,7 +57,7 @@ export function queryCorpusEntries(corpusRows, queryText) {
     return {
       found: false,
       corpusEmpty: false,
-      message: 'Tidak ditemukan: masukkan kata kunci kejadian atau topik hukum untuk mencari di korpus resmi.',
+      message: 'Tidak ditemukan rujukan resmi yang sesuai.',
       matches: [],
     }
   }
@@ -77,7 +79,7 @@ export function queryCorpusEntries(corpusRows, queryText) {
     return {
       found: false,
       corpusEmpty: false,
-      message: 'Tidak ditemukan pasal yang cocok dalam korpus hukum resmi untuk kueri ini.',
+      message: 'Tidak ditemukan rujukan resmi yang sesuai.',
       matches: [],
     }
   }
@@ -85,7 +87,7 @@ export function queryCorpusEntries(corpusRows, queryText) {
   return {
     found: true,
     corpusEmpty: false,
-    message: `Ditemukan ${scored.length} rujukan dari korpus hukum resmi.`,
+    message: `Ditemukan ${scored.length} rujukan resmi yang sesuai.`,
     matches: scored.map((s) => s.row),
   }
 }

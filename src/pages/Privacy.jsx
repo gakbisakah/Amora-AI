@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { AlertTriangle, ShieldCheck } from 'lucide-react'
 import config from '../../config.json'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../lib/auth.jsx'
@@ -17,25 +18,21 @@ function readLocalConsents() {
 const PURPOSES = [
   {
     key: 'metadata_preservation',
-    title: 'Penyimpanan Metadata Pra-Forensik (Hash, Manifes, Cap Waktu)',
-    desc: 'Hanya metadata kriptografis yang disimpan. Berkas bukti asli tidak pernah diunggah.',
+    title: 'Penyimpanan Metadata Bukti Pra-Forensik',
+    desc: 'Menyimpan nama berkas, ukuran, digest SHA-256, tanda tangan ECDSA, dan manifes JSON. Berkas bukti asli tidak pernah diunggah.',
   },
   {
     key: 'ai_redacted_analysis',
-    title: 'Analisis AI dengan Redaksi PII Otomatis',
-    desc: 'Teks ancaman/kronologi disamarkan PII-nya sebelum dikirim ke Edge Function ai-proxy; tidak ada log isi pesan.',
-  },
-  {
-    key: 'transparency_optin',
-    title: 'Kontribusi Statistik Anonim Transparansi (k ≥ 5)',
-    desc: 'Opsional. Hanya kategori platform dan status yang dihitung dalam agregat publik bila kelompok ≥ 5 kasus.',
+    title: 'Pemrosesan AI Case Preparation Assistant (Opsional)',
+    desc: 'Mengirimkan ringkasan kronologi yang PII-nya telah disamarkan secara otomatis ke layanan AI server untuk merapikan draf laporan.',
   },
 ]
 
 export default function Privacy() {
   const { user, isGuest, signOut } = useAuth()
   const [logs, setLogs] = useState([])
-  const [confirmDelete, setConfirmDelete] = useState('')
+  const [showDeleteModal, setShowDeleteModal] = useState(false)
+  const [confirmDeleteText, setConfirmDeleteText] = useState('')
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -85,14 +82,14 @@ export default function Privacy() {
       const next = [{ id: crypto.randomUUID(), ...entry }, ...readLocalConsents()]
       localStorage.setItem(CONSENT_KEY, JSON.stringify(next))
     }
-    setMsg(`Persetujuan "${purpose}" berhasil diperbarui dan dicatat di consent_log.`)
+    setMsg(`Persetujuan "${purpose}" diperbarui dan dicatat dalam riwayat persetujuan (consent_log).`)
     await loadConsents()
   }
 
   const handleDeleteAllData = async () => {
     setErr('')
-    if (confirmDelete.trim().toUpperCase() !== 'HAPUS') {
-      setErr('Ketik HAPUS untuk mengonfirmasi penghapusan permanen seluruh data dan akun.')
+    if (confirmDeleteText.trim().toUpperCase() !== 'HAPUS') {
+      setErr('Ketik HAPUS dengan benar untuk mengonfirmasi penghapusan permanen.')
       return
     }
     setBusy(true)
@@ -103,7 +100,9 @@ export default function Privacy() {
       }
       await panicWipe({ supabaseClient: supabase, redirect: false })
       await signOut()
-      setMsg('Seluruh data lokal, kunci, dan data akun telah dihapus secara permanen.')
+      setShowDeleteModal(false)
+      setConfirmDeleteText('')
+      setMsg('Seluruh data aplikasi, kunci lokal di peramban ini, dan data akun Anda telah dihapus secara permanen.')
     } catch (x) {
       setErr(x.message || 'Gagal menghapus data di server.')
     } finally {
@@ -114,30 +113,33 @@ export default function Privacy() {
   return (
     <>
       <div className="page-head">
-        <span className="kicker">Kepatuhan UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP)</span>
-        <h1>Privasi &amp; Kendali Data Anda</h1>
-        <p className="sub">
-          Amora AI menganut prinsip minimisasi data dan zero-upload: berkas bukti asli tidak pernah meninggalkan perangkat Anda, tidak ada pelacak pihak ketiga, dan Anda dapat mencabut persetujuan atau menghapus seluruh data kapan saja.
-        </p>
+        <div>
+          <span className="kicker">Kepatuhan Privasi &amp; UU PDP</span>
+          <h1>Privasi &amp; Persetujuan Data</h1>
+          <p className="sub">
+            Kelola persetujuan pemrosesan data, pahami batasan penyimpanan lokal vs server, dan gunakan hak penghapusan data kapan saja.
+          </p>
+        </div>
       </div>
 
       {err && <p className="err" role="alert">{err}</p>}
       {msg && <p className="ok" role="status">{msg}</p>}
 
+      {/* 1. Kelola Persetujuan */}
       <section className="card">
-        <h3>Kelola Persetujuan (consent_log)</h3>
+        <h2>Kelola Persetujuan (consent_log)</h2>
         <div className="list" style={{ marginTop: '0.75rem' }}>
           {PURPOSES.map((p) => {
             const granted = latestByPurpose(p.key)
             return (
-              <div key={p.key} className="td-step" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <div key={p.key} className="consent-row">
                 <div>
                   <strong>{p.title}</strong>
-                  <p className="sub" style={{ margin: '0.2rem 0 0' }}>{p.desc}</p>
+                  <p className="sub" style={{ margin: '0.25rem 0 0' }}>{p.desc}</p>
                 </div>
                 <button
                   type="button"
-                  className={granted ? 'btn sm' : 'ghost sm'}
+                  className={granted ? 'btn-primary sm' : 'btn-secondary sm'}
                   onClick={() => toggleConsent(p.key, !granted)}
                 >
                   {granted ? 'Disetujui (Cabut)' : 'Tidak Aktif (Setujui)'}
@@ -148,34 +150,84 @@ export default function Privacy() {
         </div>
       </section>
 
-      <section className="card" style={{ marginTop: '1.25rem' }}>
-        <h3>Ringkasan DPIA (Data Protection Impact Assessment)</h3>
-        <ul>
-          <li><strong>Data yang TIDAK pernah dikumpulkan:</strong> foto, video, tangkapan layar asli, kunci privat ECDSA, dan kunci dekripsi paket E2EE (#k=...).</li>
-          <li><strong>Data yang diproses:</strong> hash SHA-256, tanda tangan ECDSA, manifes JSON, ciphertext paket E2EE, serta log rantai custody.</li>
-          <li><strong>Mitigasi risiko tinggi:</strong> enkripsi AES-256-GCM sisi klien, kunci non-extractable di IndexedDB, redaksi PII sebelum AI, k-anonymity ≥ 5 kasus pada transparansi, serta Panic Wipe &lt; 1 detik.</li>
+      {/* 2. Penjelasan Pemrosesan Data */}
+      <section className="card" style={{ marginTop: '1rem' }}>
+        <div className="card-head-row">
+          <h2>Penjelasan Pemrosesan Data</h2>
+          <ShieldCheck size={18} className="text-teal" aria-hidden="true" />
+        </div>
+        <ul className="compact-list">
+          <li>
+            <strong>Tetap di perangkat Anda:</strong> Berkas bukti asli (foto, video, audio, dokumen), kunci privat ECDSA P-256 (non-extractable di IndexedDB), serta kunci dekripsi paket E2EE (<code>#k=...</code>).
+          </li>
+          <li>
+            <strong>Disimpan saat masuk akun terdaftar:</strong> Metadata bukti (nama berkas, ukuran, digest SHA-256, tanda tangan, manifes JSON), ciphertext paket kasus E2EE, catatan pelacakan takedown, log persetujuan, dan Chain of Custody.
+          </li>
+          <li>
+            <strong>Dikirim ke pihak ketiga hanya atas aksi eksplisit Anda:</strong> Digest 32-byte SHA-256 saat membuat cap waktu OpenTimestamps; serta teks kronologi yang PII-nya sudah disamarkan saat Anda menggunakan AI Case Preparation Assistant.
+          </li>
         </ul>
       </section>
 
-      <section className="card verify-card bad" style={{ marginTop: '1.25rem' }}>
-        <h3>Hapus Akun &amp; Seluruh Data (Hak Penghapusan UU PDP)</h3>
+      {/* 3. Penghapusan Data & Akun */}
+      <section className="card verify-card bad" style={{ marginTop: '1rem' }}>
+        <h2>Hapus Data &amp; Akun Permanen</h2>
         <p>
-          Tindakan ini menghapus permanen seluruh metadata bukti, kasus takedown, paket berbagi, log persetujuan, kunci lokal IndexedDB, dan akun Anda. Tidak dapat dibatalkan.
+          Anda dapat menghapus permanen seluruh metadata bukti, catatan pelaporan, paket berbagi, log persetujuan, kunci lokal IndexedDB pada peramban ini, serta akun terdaftar Anda.
         </p>
-        <div className="grid2" style={{ alignItems: 'end', marginTop: '0.75rem' }}>
-          <label>
-            Ketik <code>HAPUS</code> untuk konfirmasi
-            <input
-              value={confirmDelete}
-              onChange={(e) => setConfirmDelete(e.target.value)}
-              placeholder="HAPUS"
-            />
-          </label>
-          <button type="button" className="danger" onClick={handleDeleteAllData} disabled={busy}>
-            {busy ? 'Menghapus…' : 'Hapus Akun & Seluruh Data Permanen'}
+        <p className="sub" style={{ marginTop: '0.35rem' }}>
+          <strong>Batasan penghapusan:</strong> Penghapusan akun tidak menghapus berkas bukti asli yang tersimpan di penyimpanan perangkat Anda, dan <strong>tidak dapat menarik kembali</strong> salinan informasi atau berkas yang sebelumnya sudah diunduh atau didekripsi oleh penerima berwenang.
+        </p>
+        <div style={{ marginTop: '1rem' }}>
+          <button
+            type="button"
+            className="btn-danger"
+            onClick={() => {
+              setErr('')
+              setConfirmDeleteText('')
+              setShowDeleteModal(true)
+            }}
+          >
+            Hapus Data &amp; Akun Permanen…
           </button>
         </div>
       </section>
+
+      {/* Modal Konfirmasi Penghapusan Akun */}
+      {showDeleteModal && (
+        <div className="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="delete-acct-title">
+          <div className="modal-card">
+            <div className="modal-head">
+              <AlertTriangle size={20} className="text-danger" aria-hidden="true" />
+              <h3 id="delete-acct-title">Konfirmasi Penghapusan Permanen</h3>
+            </div>
+            <p>
+              Tindakan ini bersifat permanen dan tidak dapat dibatalkan. Data yang dihapus meliputi seluruh metadata bukti, paket E2EE, catatan takedown, riwayat persetujuan, kunci ECDSA lokal di peramban ini, dan akun Anda di server.
+            </p>
+            <p className="sub">
+              Salinan yang sudah diunduh atau didekripsi oleh penerima sebelumnya tidak dapat dihapus dari perangkat penerima.
+            </p>
+            {err && <p className="err" role="alert">{err}</p>}
+            <label style={{ marginTop: '0.75rem' }}>
+              Ketik <code>HAPUS</code> untuk melanjutkan
+              <input
+                value={confirmDeleteText}
+                onChange={(e) => setConfirmDeleteText(e.target.value)}
+                placeholder="HAPUS"
+                autoComplete="off"
+              />
+            </label>
+            <div className="modal-actions">
+              <button type="button" className="btn-secondary" onClick={() => setShowDeleteModal(false)} disabled={busy}>
+                Batal
+              </button>
+              <button type="button" className="btn-danger" onClick={handleDeleteAllData} disabled={busy}>
+                {busy ? 'Menghapus…' : 'Konfirmasi Hapus Permanen'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   )
 }

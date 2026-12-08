@@ -1,126 +1,305 @@
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import {
+  LayoutDashboard,
+  FolderLock,
+  Share2,
+  Inbox,
+  FileSearch,
+  ClipboardList,
+  BookOpen,
+  LifeBuoy,
+  Users,
+  Settings,
+  Shield,
+  Menu,
+  X,
+  PanelLeftClose,
+  PanelLeftOpen,
+  LogOut,
+} from 'lucide-react'
 import { useAuth } from '../lib/auth.jsx'
 import { useI18n } from '../lib/i18n.jsx'
 import Logo from './Logo.jsx'
-import { getSecurityPrefs } from './DisguiseOverlay.jsx'
 
-const MOBILE_NAV_META = {
-  '/app': { short: 'Beranda' },
-  '/app/brankas': { short: 'Brankas' },
-  '/app/kasus-saya': { short: 'Kasus' },
-  '/app/kasus-masuk': { short: 'Masuk' },
-  '/app/verifikator': { short: 'Verifikasi' },
-  '/app/takedown': { short: 'Takedown' },
-  '/app/hud': { short: 'Darurat' },
-  '/app/sandbox': { short: 'Audit' },
-  '/app/uji-sidang': { short: 'Sidang' },
-  '/app/admin': { short: 'Admin' },
+const ROUTE_META = {
+  '/app': { title: 'Ringkasan', group: 'GENERAL' },
+  '/app/brankas': { title: 'Brankas Bukti', group: 'BUKTI DIGITAL' },
+  '/app/kasus-saya': { title: 'Kasus Saya', group: 'BUKTI DIGITAL' },
+  '/app/kasus-masuk': { title: 'Kasus Masuk', group: 'BUKTI DIGITAL' },
+  '/app/verifikator': { title: 'Verifikator', group: 'BUKTI DIGITAL' },
+  '/app/takedown': { title: 'Takedown & Pelaporan', group: 'PENANGANAN' },
+  '/app/hukum': { title: 'Rujukan Hukum', group: 'PENANGANAN' },
+  '/app/bantuan': { title: 'Bantuan Darurat', group: 'PENANGANAN' },
+  '/app/admin': { title: 'Undangan Lembaga', group: 'ADMINISTRASI' },
+  '/app/keamanan': { title: 'Pengaturan Keamanan', group: 'PRIVASI & KEAMANAN' },
+  '/app/privasi': { title: 'Privasi & Persetujuan', group: 'PRIVASI & KEAMANAN' },
 }
 
+const NAV_GROUPS = [
+  {
+    id: 'general',
+    label: 'GENERAL',
+    items: [{ to: '/app', label: 'Ringkasan', icon: LayoutDashboard, end: true }],
+  },
+  {
+    id: 'evidence',
+    label: 'BUKTI DIGITAL',
+    items: [
+      { to: '/app/brankas', label: 'Brankas Bukti', icon: FolderLock },
+      { to: '/app/kasus-saya', label: 'Kasus Saya', icon: Share2 },
+      { to: '/app/kasus-masuk', label: 'Kasus Masuk', icon: Inbox },
+      { to: '/app/verifikator', label: 'Verifikator', icon: FileSearch },
+    ],
+  },
+  {
+    id: 'handling',
+    label: 'PENANGANAN',
+    items: [
+      { to: '/app/takedown', label: 'Takedown & Pelaporan', icon: ClipboardList },
+      { to: '/app/hukum', label: 'Rujukan Hukum', icon: BookOpen },
+      { to: '/app/bantuan', label: 'Bantuan Darurat', icon: LifeBuoy },
+    ],
+  },
+  {
+    id: 'admin',
+    label: 'ADMINISTRASI',
+    items: [{ to: '/app/admin', label: 'Undangan Lembaga', icon: Users }],
+  },
+]
+
+const BOTTOM_ITEMS = [
+  { to: '/app/keamanan', label: 'Keamanan', icon: Settings },
+  { to: '/app/privasi', label: 'Privasi', icon: Shield },
+]
+
 export default function AppLayout() {
-  const { isGuest, roleConfig, signOut } = useAuth()
-  const { t, dataSaver } = useI18n()
+  const { user, isGuest, roleConfig, signOut } = useAuth()
+  const { t } = useI18n()
   const location = useLocation()
   const navigate = useNavigate()
-  const allMobileNav = [...roleConfig.navMain, ...roleConfig.navTools].slice(0, 5)
-  const prefs = getSecurityPrefs()
+
+  const [collapsed, setCollapsed] = useState(false)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+
+  useEffect(() => {
+    setDrawerOpen(false)
+  }, [location.pathname])
 
   const handleSignOut = async () => {
+    try {
+      sessionStorage.clear()
+    } catch {}
     await signOut()
     navigate('/masuk', { replace: true })
   }
 
+  const allowed = roleConfig.allowedRoutes || []
+  const visibleGroups = NAV_GROUPS.map((g) => ({
+    ...g,
+    items: g.items.filter((item) => allowed.includes(item.to)),
+  })).filter((g) => g.items.length > 0)
+
+  const visibleBottom = BOTTOM_ITEMS.filter((item) => allowed.includes(item.to))
+  const currentMeta = ROUTE_META[location.pathname] || { title: 'Ringkasan', group: 'GENERAL' }
+  const displayName = user?.user_metadata?.name || user?.email?.split('@')[0] || 'Pengguna'
+
+  const renderNavLinks = (isMobile = false) => (
+    <>
+      {visibleGroups.map((group) => (
+        <div key={group.id} className="nav-group">
+          {(!collapsed || isMobile) && <span className="nav-label">{group.label}</span>}
+          {group.items.map((item) => {
+            const Icon = item.icon
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) => `navlink ${isActive ? 'active' : ''}`}
+                title={collapsed && !isMobile ? item.label : undefined}
+              >
+                <Icon size={18} strokeWidth={1.9} aria-hidden="true" className="nav-icon" />
+                {(!collapsed || isMobile) && <span>{item.label}</span>}
+              </NavLink>
+            )
+          })}
+        </div>
+      ))}
+    </>
+  )
+
   return (
-    <div className="shell">
+    <div className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
       <a href="#main-content" className="skip-link">
         {t('skipToContent')}
       </a>
 
-      <aside className="side">
-        <div className="side-brand">
-          <div className="side-brand-left">
-            <Logo light />
-            <span className="side-status">{roleConfig.badge}</span>
-          </div>
+      {/* Desktop Sidebar */}
+      <aside className="app-sidebar" aria-label="Navigasi ruang kerja">
+        <div className="sidebar-top">
+          <Logo collapsed={collapsed} />
+          <button
+            type="button"
+            className="sidebar-collapse-btn"
+            onClick={() => setCollapsed((v) => !v)}
+            aria-label={collapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
+            title={collapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
+          >
+            {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+          </button>
         </div>
 
-        <nav aria-label="Menu utama">
-          <div className="nav-group">
-            <span className="nav-label">Utama</span>
-            {roleConfig.navMain.map((n) => (
-              <NavLink key={n.to} to={n.to} end={n.end} className="navlink">
-                {n.label}
-              </NavLink>
-            ))}
-          </div>
-
-          <div className="nav-group">
-            <span className="nav-label">{roleConfig.navActionLabel}</span>
-            {roleConfig.navTools.map((n) => (
-              <NavLink key={n.to} to={n.to} className="navlink">
-                {n.label}
-              </NavLink>
-            ))}
-          </div>
-
-          {Array.isArray(roleConfig.navSupport) && roleConfig.navSupport.length > 0 && (
-            <div className="nav-group">
-              <span className="nav-label">Keamanan &amp; Kepatuhan</span>
-              {roleConfig.navSupport.map((n) => (
-                <NavLink key={n.to} to={n.to} className="navlink">
-                  {n.label}
-                </NavLink>
-              ))}
-            </div>
-          )}
+        <nav className="sidebar-nav" aria-label="Menu utama">
+          {renderNavLinks(false)}
         </nav>
 
-        <div className="side-foot">
-          {prefs.disguiseEnabled && prefs.pinHash && (
+        <div className="sidebar-bottom">
+          <div className="nav-group" style={{ marginBottom: '0.5rem' }}>
+            {!collapsed && <span className="nav-label">PRIVASI &amp; KEAMANAN</span>}
+            {visibleBottom.map((item) => {
+              const Icon = item.icon
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) => `navlink ${isActive ? 'active' : ''}`}
+                  title={collapsed ? item.label : undefined}
+                >
+                  <Icon size={18} strokeWidth={1.9} aria-hidden="true" className="nav-icon" />
+                  {!collapsed && <span>{item.label}</span>}
+                </NavLink>
+              )
+            })}
+          </div>
+
+          <div className="sidebar-profile">
+            {!collapsed && (
+              <div className="sidebar-profile-meta">
+                <strong className="sidebar-user-name">{displayName}</strong>
+                <div className="sidebar-badges">
+                  <span className="role-chip">{roleConfig.badge}</span>
+                  {isGuest && <span className="guest-chip">MODE TAMU</span>}
+                </div>
+              </div>
+            )}
             <button
               type="button"
-              className="ghost sm"
-              style={{ width: '100%', marginBottom: '0.5rem' }}
-              onClick={() => window.dispatchEvent(new Event('amora-lock-now'))}
+              className="btn-ghost sm sidebar-logout"
+              onClick={handleSignOut}
+              title="Keluar akun"
+              aria-label="Keluar akun"
             >
-              Kunci Penyamaran
+              <LogOut size={16} aria-hidden="true" />
+              {!collapsed && <span>Keluar</span>}
             </button>
-          )}
-          <button type="button" className="btn-exit" onClick={handleSignOut}>
-            Keluar Akun
-          </button>
+          </div>
         </div>
       </aside>
 
-      <div className="main-wrap">
-        <main id="main-content" className="main" tabIndex={-1}>
+      {/* Mobile Drawer Backdrop + Drawer */}
+      {drawerOpen && (
+        <div className="drawer-backdrop" onClick={() => setDrawerOpen(false)} aria-hidden="true" />
+      )}
+      <aside
+        className={`mobile-drawer ${drawerOpen ? 'open' : ''}`}
+        aria-label="Menu navigasi seluler"
+        aria-hidden={!drawerOpen}
+      >
+        <div className="sidebar-top">
+          <Logo />
+          <button
+            type="button"
+            className="sidebar-collapse-btn"
+            onClick={() => setDrawerOpen(false)}
+            aria-label="Tutup menu"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <nav className="sidebar-nav" aria-label="Menu utama seluler">
+          {renderNavLinks(true)}
+          <div className="nav-group">
+            <span className="nav-label">PRIVASI &amp; KEAMANAN</span>
+            {visibleBottom.map((item) => {
+              const Icon = item.icon
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) => `navlink ${isActive ? 'active' : ''}`}
+                >
+                  <Icon size={18} strokeWidth={1.9} aria-hidden="true" className="nav-icon" />
+                  <span>{item.label}</span>
+                </NavLink>
+              )
+            })}
+          </div>
+        </nav>
+
+        <div className="sidebar-bottom">
+          <div className="sidebar-profile">
+            <div className="sidebar-profile-meta">
+              <strong className="sidebar-user-name">{displayName}</strong>
+              <div className="sidebar-badges">
+                <span className="role-chip">{roleConfig.badge}</span>
+                {isGuest && <span className="guest-chip">MODE TAMU</span>}
+              </div>
+            </div>
+            <button type="button" className="btn-secondary sm" onClick={handleSignOut}>
+              <LogOut size={15} aria-hidden="true" /> Keluar
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Column */}
+      <div className="app-main-col">
+        <header className="app-header">
+          <div className="app-header-left">
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Buka menu navigasi"
+              aria-expanded={drawerOpen}
+            >
+              <Menu size={20} />
+            </button>
+            <div className="header-breadcrumb">
+              <span className="crumb-group">{currentMeta.group}</span>
+              <span className="crumb-sep" aria-hidden="true">/</span>
+              <span className="crumb-current">{currentMeta.title}</span>
+            </div>
+          </div>
+
+          <div className="app-header-right">
+            {isGuest && (
+              <span className="guest-pill" role="status">
+                MODE TAMU
+              </span>
+            )}
+            <span className="role-chip">{roleConfig.label}</span>
+            <button type="button" className="btn-ghost sm header-logout-btn" onClick={handleSignOut}>
+              <LogOut size={15} aria-hidden="true" />
+              <span>Keluar</span>
+            </button>
+          </div>
+        </header>
+
+        <main id="main-content" className="app-content" tabIndex={-1}>
           {isGuest && (
-            <div className="banner guest-permanent-banner" role="status">
+            <div className="guest-banner" role="status">
               <strong>MODE TAMU:</strong> {t('guestBanner')}
             </div>
           )}
-          {dataSaver && (
-            <div className="badge" style={{ marginBottom: '0.75rem' }}>
-              {t('dataSaverOn')}
-            </div>
-          )}
-          <div key={location.pathname} className="anim-enter">
+          <div className="content-container">
             <Outlet />
+            <footer className="app-legal-footer">{t('legalFooter')}</footer>
           </div>
-          <p className="legal">{t('legalFooter')}</p>
         </main>
       </div>
-
-      <nav className="android-bottom-nav" aria-label="Navigasi bawah">
-        {allMobileNav.map((n) => {
-          const meta = MOBILE_NAV_META[n.to]
-          return (
-            <NavLink key={n.to} to={n.to} end={n.end} className="android-nav-item">
-              <span>{meta?.short || n.label}</span>
-            </NavLink>
-          )
-        })}
-      </nav>
     </div>
   )
 }

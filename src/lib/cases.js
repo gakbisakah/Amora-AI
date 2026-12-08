@@ -1,7 +1,9 @@
-// Manajemen Paket Kasus E2EE (AES-256-GCM) antar peran: Korban → Pendamping → Penyidik.
+// Manajemen Paket Kasus E2EE (AES-256-GCM) antar peran: Korban -> Pendamping / Penyidik.
 // - Server HANYA menyimpan ciphertext_b64 + iv_b64 (zero-knowledge).
-// - Kunci dekripsi HANYA berada di fragmen URL (#k=...) dan tidak pernah dikirim ke server.
-// - Mendukung kedaluwarsa, batas buka (max_opens), cabut akses (revoked_at), dan permintaan akses lanjutan.
+// - Kunci dekripsi HANYA berada di fragmen URL (#k=...) dan tidak pernah dikirim dalam HTTP request.
+// - Tidak pernah mencatat kunci atau isi plaintext kasus ke console/log.
+// - Mendukung kedaluwarsa & pencabutan akses seketika (revoked_at).
+// - Batas buka internal (DEFAULT_INTERNAL_MAX_OPENS) dipertahankan demi kompatibilitas RPC database.
 
 import config from '../../config.json'
 import { supabase } from './supabase.js'
@@ -9,8 +11,8 @@ import { encryptCasePackage, decryptCasePackage } from './crypto.js'
 import { appendCustodyEvent, listCustodyEvents } from './custody.js'
 
 const PKG_KEY = config.storageKeys.casePackages
-const REQ_KEY = config.storageKeys.accessRequests
 const ACTIVE_CASE_KEY = config.storageKeys.activeIncomingCase
+const DEFAULT_INTERNAL_MAX_OPENS = 25
 
 function readLocal(key) {
   try {
@@ -38,10 +40,12 @@ export async function createSharedCasePackage({
   recipientRole = 'pendamping',
   evidenceItems = [],
   expiresHours = 72,
-  maxOpens = 5,
 }) {
   if (!evidenceItems.length) {
     throw new Error('Pilih minimal satu metadata bukti dari Brankas untuk dibagikan.')
+  }
+  if (!['pendamping', 'penyidik'].includes(recipientRole)) {
+    throw new Error('Peran penerima harus Pendamping Hukum atau Penyidik Siber.')
   }
 
   const caseId = crypto.randomUUID()
@@ -52,10 +56,12 @@ export async function createSharedCasePackage({
 
   // Payload E2EE: HANYA metadata, hash, manifes, tanda tangan, & rantai custody — TIDAK PERNAH berkas asli.
   const payloadObj = {
-    version: 1,
+    version: 2,
     caseId,
     title: String(title || 'Paket Kasus KBGO').trim(),
     summary: String(summary || '').trim(),
+    originalFileHandoverNote:
+      'Paket terenkripsi ini hanya memuat metadata, hash SHA-256, tanda tangan, dan manifes. Berkas bukti asli harus dikirim terpisah melalui kanal yang disepakati untuk diverifikasi lokal.',
     createdAt: new Date().toISOString(),
     evidence: evidenceItems.map((e) => ({
       id: e.id,
@@ -73,7 +79,8 @@ export async function createSharedCasePackage({
   }
 
   const encrypted = await encryptCasePackage(payloadObj)
-  const expiresAt = new Date(Date.now() + Number(expiresHours) * 3600 * 1000).toISOString()
+  const clampedHours = Math.min(720, Math.max(1, Number(expiresHours) || 72))
+  const expiresAt = new Date(Date.now() + clampedHours * 3600 * 1000).toISOString()
 
   const recordBase = {
     id: caseId,
@@ -83,7 +90,7 @@ export async function createSharedCasePackage({
     iv_b64: encrypted.ivB64,
     alg: encrypted.alg,
     expires_at: expiresAt,
-    max_opens: Math.max(1, Number(maxOpens) || 5),
+    max_opens: DEFAULT_INTERNAL_MAX_OPENS,
     open_count: 0,
     revoked_at: null,
     created_at: new Date().toISOString(),
@@ -101,7 +108,7 @@ export async function createSharedCasePackage({
       caseRef: data.id,
       action: 'PACKAGE_SHARED_E2EE',
       actorRole: 'korban',
-      metadata: { recipient_role: recipientRole, evidence_count: evidenceItems.length, max_opens: recordBase.max_opens },
+      metadata: { recipient_role: recipientRole, evidence_count: evidenceItems.length },
     }).catch(() => {})
     const origin = typeof window !== 'undefined' ? window.location.origin : ''
     return {
@@ -117,7 +124,7 @@ export async function createSharedCasePackage({
     caseRef: recordBase.id,
     action: 'PACKAGE_SHARED_E2EE',
     actorRole: 'korban',
-    metadata: { recipient_role: recipientRole, evidence_count: evidenceItems.length, max_opens: recordBase.max_opens },
+    metadata: { recipient_role: recipientRole, evidence_count: evidenceItems.length },
   }).catch(() => {})
 
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
@@ -182,29 +189,39 @@ export function parseShareLink(rawLink) {
 
 /**
  * Buka paket terenkripsi E2EE (oleh Pendamping / Penyidik):
- * - Memeriksa status cabut, kedaluwarsa, dan batas buka
- * - Mendekripsi 100% lokal di peramban memakai kunci dari fragmen #k=
- * - Mencatat event PACKAGE_OPENED ke custody_log
+ * - Memeriksa peran penerima, status pencabutan, dan masa kedaluwarsa.
+ * - Mendekripsi 100% lokal di peramban memakai kunci dari fragmen #k=.
+ * - Mencatat event PACKAGE_OPENED ke custody_log.
  */
 export async function openAndDecryptCasePackage(packageId, keyFragment, actorRole = 'pendamping') {
   if (!packageId || !keyFragment) {
     throw new Error('ID paket dan kunci dekripsi (#k=...) wajib tersedia.')
+  }
+  if (!['pendamping', 'penyidik'].includes(actorRole)) {
+    throw new Error('Hanya peran Pendamping Hukum atau Penyidik Siber yang diizinkan membuka paket kasus.')
   }
 
   let pkg = null
   const user = await getCloudUser()
   if (user) {
     const { data, error } = await supabase.rpc('open_case_package', { p_package_id: packageId })
-    if (error) throw new Error(error.message || 'Paket tidak dapat dibuka (dicabut, kedaluwarsa, atau batas buka habis).')
+    if (error) {
+      throw new Error(error.message || 'Paket tidak dapat dibuka (dicabut, kedaluwarsa, atau peran tidak sesuai).')
+    }
     pkg = data
   } else {
     const list = readLocal(PKG_KEY)
     const idx = list.findIndex((p) => p.id === packageId)
     if (idx === -1) throw new Error('Paket kasus tidak ditemukan.')
     const found = list[idx]
+    if (found.recipient_role && found.recipient_role !== actorRole) {
+      throw new Error(`Paket ini ditujukan khusus untuk peran ${found.recipient_role}, bukan ${actorRole}.`)
+    }
     if (found.revoked_at) throw new Error('Akses paket telah dicabut oleh korban.')
     if (new Date(found.expires_at) < new Date()) throw new Error('Paket kasus sudah kedaluwarsa.')
-    if ((found.open_count || 0) >= (found.max_opens || 1)) throw new Error('Batas maksimal pembukaan paket telah tercapai.')
+    if ((found.open_count || 0) >= (found.max_opens || DEFAULT_INTERNAL_MAX_OPENS)) {
+      throw new Error('Batas maksimal pembukaan keamanan paket telah tercapai.')
+    }
     found.open_count = (found.open_count || 0) + 1
     list[idx] = found
     writeLocal(PKG_KEY, list)
@@ -226,7 +243,6 @@ export async function openAndDecryptCasePackage(packageId, keyFragment, actorRol
     openedAt: new Date().toISOString(),
     expiresAt: pkg.expires_at,
     openCount: pkg.open_count,
-    maxOpens: pkg.max_opens,
     ...decrypted,
   }
   setActiveIncomingCase(activeData)
@@ -247,86 +263,8 @@ export function getActiveIncomingCase() {
   }
 }
 
-// ===== Permintaan Akses Lanjutan (hanya bisa disetujui Korban) =====
-export async function createAccessRequest({ packageId, requesterRole, reason, requestedExtraOpens = 3, requestedExtraHours = 72 }) {
-  const user = await getCloudUser()
-  const payload = {
-    package_id: packageId,
-    requester_role: requesterRole,
-    reason: String(reason || '').trim(),
-    requested_extra_opens: Number(requestedExtraOpens) || 3,
-    requested_extra_hours: Number(requestedExtraHours) || 72,
-    status: 'pending',
-    created_at: new Date().toISOString(),
-  }
-
-  if (user) {
-    const { data, error } = await supabase
-      .from(config.supabase.tables.accessRequests)
-      .insert({ ...payload, requester_id: user.id })
-      .select()
-      .single()
-    if (error) throw error
-    return data
-  }
-
-  const rec = { id: crypto.randomUUID(), ...payload }
-  writeLocal(REQ_KEY, [rec, ...readLocal(REQ_KEY)])
-  return rec
-}
-
-export async function listAccessRequests() {
-  const user = await getCloudUser()
-  if (user) {
-    const { data } = await supabase
-      .from(config.supabase.tables.accessRequests)
-      .select('*')
-      .order('created_at', { ascending: false })
-    return data || []
-  }
-  return readLocal(REQ_KEY)
-}
-
-export async function decideAccessRequest(requestId, approve) {
-  const user = await getCloudUser()
-  if (user) {
-    const { data, error } = await supabase.rpc('decide_access_request', {
-      p_request_id: requestId,
-      p_approve: Boolean(approve),
-    })
-    if (error) throw error
-    return data
-  }
-
-  const reqs = readLocal(REQ_KEY)
-  const target = reqs.find((r) => r.id === requestId)
-  if (!target) throw new Error('Permintaan tidak ditemukan.')
-  target.status = approve ? 'approved' : 'rejected'
-  target.decided_at = new Date().toISOString()
-  writeLocal(REQ_KEY, reqs)
-
-  if (approve) {
-    const pkgs = readLocal(PKG_KEY).map((p) => {
-      if (p.id !== target.package_id) return p
-      const nextExp = new Date(
-        Math.max(Date.now(), new Date(p.expires_at).getTime()) + (target.requested_extra_hours || 72) * 3600000
-      ).toISOString()
-      return {
-        ...p,
-        revoked_at: null,
-        max_opens: (p.max_opens || 5) + (target.requested_extra_opens || 3),
-        expires_at: nextExp,
-      }
-    })
-    writeLocal(PKG_KEY, pkgs)
-  }
-
-  await appendCustodyEvent({
-    caseRef: target.package_id,
-    action: approve ? 'ACCESS_EXTENSION_APPROVED' : 'ACCESS_EXTENSION_REJECTED',
-    actorRole: 'korban',
-    metadata: { request_id: requestId },
-  }).catch(() => {})
-
-  return target
+export function clearActiveIncomingCase() {
+  try {
+    sessionStorage.removeItem(ACTIVE_CASE_KEY)
+  } catch {}
 }

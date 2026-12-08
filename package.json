@@ -8,19 +8,26 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "eslint src api scripts tests",
-    "test": "vitest run",
+    "test": "vitest run tests/unit",
+    "test:unit": "vitest run tests/unit",
+    "test:integration": "vitest run tests/integration",
     "test:watch": "vitest",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test tests/e2e/amora.spec.js",
+    "test:a11y": "playwright test tests/e2e/a11y.spec.js",
+    "verify:all": "npm run lint && npm run test:unit && npm run test:integration && npm run build && npm run test:e2e && npm run test:a11y",
     "deploy:edge": "npx supabase functions deploy ai-proxy --project-ref rhupmtpoumuyqcaepwti"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
     "jspdf": "^2.5.1",
+    "lucide-react": "^1.89.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^6.26.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.2",
     "@vitejs/plugin-react": "^4.3.1",
     "eslint": "^9.0.0",
     "jsdom": "^25.0.0",
