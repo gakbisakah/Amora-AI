@@ -26,7 +26,7 @@ test.describe('TEST 13 — Responsive Layout (360px–1440px) & WCAG 2.2 AA Acce
       // Masuk Mode Tamu lalu cek rute aplikasi
       await page.goto('/masuk')
       await page.getByRole('button', { name: /Masuk Mode Tamu/i }).click()
-      await expect(page.getByText(/MODE TAMU/i).first()).toBeVisible()
+      await expect(page.locator('.guest-banner')).toBeVisible()
 
       for (const route of APP_ROUTES) {
         await page.goto(route)

@@ -1,4 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
+import fs from 'node:fs'
+import path from 'node:path'
 import config from '../../config.json'
 import { addEvidence, listEvidence } from '../../src/lib/store.js'
 import {
@@ -110,5 +112,68 @@ describe('Integration Tests — RBAC Config, Zero-Raw-File Metadata Store & E2EE
     )
     localStorage.setItem(config.storageKeys.casePackages, JSON.stringify(expiredPkgs))
     await expect(openAndDecryptCasePackage(parsed2.packageId, parsed2.keyFragment, 'penyidik')).rejects.toThrow(/kedaluwarsa/i)
+  })
+
+  it('TEST 4 (Log Safety): Enkripsi dan dekripsi E2EE tidak membocorkan kunci #k= atau plaintext ke console log', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    try {
+      const hash = await sha256Text('bukti-rahasia-log')
+      const sig = await signEvidence(hash)
+      const manifest = buildManifest({ name: 'rahasia.png', mime: 'image/png', size: 128, sha256: hash, sig })
+      const ev = await addEvidence({
+        name: 'rahasia.png',
+        size: 128,
+        mime: 'image/png',
+        sha256: hash,
+        captured_at: sig.ts,
+        signature: sig.signature,
+        signer_fingerprint: sig.fingerprint,
+        manifest,
+      })
+
+      const created = await createSharedCasePackage({
+        title: 'JUDUL_SENSITIF_TIDAK_BOLEH_DI_LOG',
+        summary: 'KRONOLOGI_SENSITIF_TIDAK_BOLEH_DI_LOG',
+        recipientRole: 'pendamping',
+        evidenceItems: [ev],
+        expiresHours: 12,
+      })
+      const { packageId, keyFragment } = parseShareLink(created.shareUrl)
+      await openAndDecryptCasePackage(packageId, keyFragment, 'pendamping')
+
+      const allCalls = [
+        ...logSpy.mock.calls,
+        ...warnSpy.mock.calls,
+        ...errSpy.mock.calls,
+      ].map((args) => args.join(' ')).join('\n')
+
+      expect(allCalls).not.toContain(keyFragment)
+      expect(allCalls).not.toContain('JUDUL_SENSITIF_TIDAK_BOLEH_DI_LOG')
+      expect(allCalls).not.toContain('KRONOLOGI_SENSITIF_TIDAK_BOLEH_DI_LOG')
+    } finally {
+      logSpy.mockRestore()
+      warnSpy.mockRestore()
+      errSpy.mockRestore()
+    }
+  })
+
+  it('TEST 10 (Bundle Secret Hygiene): Kode sumber frontend tidak mengekspos GROQ_API_KEY atau token penyedia AI', () => {
+    const srcDir = path.resolve(process.cwd(), 'src')
+    const walk = (dir) => {
+      const out = []
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name)
+        if (entry.isDirectory()) out.push(...walk(full))
+        else if (/\.(js|jsx|ts|tsx)$/.test(entry.name)) out.push(full)
+      }
+      return out
+    }
+    for (const file of walk(srcDir)) {
+      const content = fs.readFileSync(file, 'utf8')
+      expect(content, `${file} must not reference VITE_GROQ`).not.toMatch(/VITE_GROQ|GROQ_API_KEY|gsk_[A-Za-z0-9]{20,}/)
+    }
   })
 })

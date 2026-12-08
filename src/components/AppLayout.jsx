@@ -199,60 +199,61 @@ export default function AppLayout() {
 
       {/* Mobile Drawer Backdrop + Drawer */}
       {drawerOpen && (
-        <div className="drawer-backdrop" onClick={() => setDrawerOpen(false)} aria-hidden="true" />
-      )}
-      <aside
-        className={`mobile-drawer ${drawerOpen ? 'open' : ''}`}
-        aria-label="Menu navigasi seluler"
-        aria-hidden={!drawerOpen}
-      >
-        <div className="sidebar-top">
-          <Logo />
-          <button
-            type="button"
-            className="sidebar-collapse-btn"
-            onClick={() => setDrawerOpen(false)}
-            aria-label="Tutup menu"
+        <>
+          <div className="drawer-backdrop" onClick={() => setDrawerOpen(false)} aria-hidden="true" />
+          <aside
+            className="mobile-drawer open"
+            aria-label="Menu navigasi seluler"
           >
-            <X size={20} />
-          </button>
-        </div>
+            <div className="sidebar-top">
+              <Logo />
+              <button
+                type="button"
+                className="sidebar-collapse-btn"
+                onClick={() => setDrawerOpen(false)}
+                aria-label="Tutup menu"
+              >
+                <X size={20} />
+              </button>
+            </div>
 
-        <nav className="sidebar-nav" aria-label="Menu utama seluler">
-          {renderNavLinks(true)}
-          <div className="nav-group">
-            <span className="nav-label">PRIVASI &amp; KEAMANAN</span>
-            {visibleBottom.map((item) => {
-              const Icon = item.icon
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  className={({ isActive }) => `navlink ${isActive ? 'active' : ''}`}
-                >
-                  <Icon size={18} strokeWidth={1.9} aria-hidden="true" className="nav-icon" />
-                  <span>{item.label}</span>
-                </NavLink>
-              )
-            })}
-          </div>
-        </nav>
+            <nav className="sidebar-nav" aria-label="Menu utama seluler">
+              {renderNavLinks(true)}
+              <div className="nav-group">
+                <span className="nav-label">PRIVASI &amp; KEAMANAN</span>
+                {visibleBottom.map((item) => {
+                  const Icon = item.icon
+                  return (
+                    <NavLink
+                      key={item.to}
+                      to={item.to}
+                      className={({ isActive }) => `navlink ${isActive ? 'active' : ''}`}
+                    >
+                      <Icon size={18} strokeWidth={1.9} aria-hidden="true" className="nav-icon" />
+                      <span>{item.label}</span>
+                    </NavLink>
+                  )
+                })}
+              </div>
+            </nav>
 
-        <div className="sidebar-bottom">
-          <div className="sidebar-profile">
-            <div className="sidebar-profile-meta">
-              <strong className="sidebar-user-name">{displayName}</strong>
-              <div className="sidebar-badges">
-                <span className="role-chip">{roleConfig.badge}</span>
-                {isGuest && <span className="guest-chip">MODE TAMU</span>}
+            <div className="sidebar-bottom">
+              <div className="sidebar-profile">
+                <div className="sidebar-profile-meta">
+                  <strong className="sidebar-user-name">{displayName}</strong>
+                  <div className="sidebar-badges">
+                    <span className="role-chip">{roleConfig.badge}</span>
+                    {isGuest && <span className="guest-chip">MODE TAMU</span>}
+                  </div>
+                </div>
+                <button type="button" className="btn-secondary sm" onClick={handleSignOut}>
+                  <LogOut size={15} aria-hidden="true" /> Keluar
+                </button>
               </div>
             </div>
-            <button type="button" className="btn-secondary sm" onClick={handleSignOut}>
-              <LogOut size={15} aria-hidden="true" /> Keluar
-            </button>
-          </div>
-        </div>
-      </aside>
+          </aside>
+        </>
+      )}
 
       {/* Main Column */}
       <div className="app-main-col">

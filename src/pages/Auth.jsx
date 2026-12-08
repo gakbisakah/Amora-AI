@@ -96,7 +96,7 @@ export function AuthPanel({ initialMode = 'login' }) {
     <div className="auth-shell">
       <div className="auth-card-wrap">
         <div className="auth-top-bar">
-          <Link to="/" className="public-brand" aria-label="Beranda Amora AI">
+          <Link to="/" className="public-brand">
             <Logo />
           </Link>
           <Link to="/" className="btn-ghost sm">

@@ -3,7 +3,17 @@ import { Link } from 'react-router-dom'
 import { FolderLock, Share2, FileSearch, ClipboardList, ArrowRight } from 'lucide-react'
 import { listEvidence, listTakedownCases } from '../lib/store.js'
 import { listMyCasePackages } from '../lib/cases.js'
+import { verifyOtsProof } from '../lib/ots.js'
 import { useAuth } from '../lib/auth.jsx'
+
+function getDashboardOtsBadge(e) {
+  if (!e.ots) return { tone: 'neutral', label: 'Belum Disegel OTS' }
+  const check = verifyOtsProof(e.ots, e.sha256)
+  if (check.status === 'confirmed') {
+    return { tone: 'good', label: `Terkonfirmasi Blok #${check.blockHeight}` }
+  }
+  return { tone: 'warn', label: 'Menunggu Konfirmasi (Pending)' }
+}
 
 export default function Dashboard() {
   const { user, role, roleConfig } = useAuth()
@@ -175,18 +185,21 @@ export default function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {items.slice(0, 5).map((e) => (
-                  <tr key={e.id}>
-                    <td data-label="Nama Berkas"><strong>{e.name}</strong></td>
-                    <td data-label="SHA-256"><code>{e.sha256.slice(0, 18)}…</code></td>
-                    <td data-label="OpenTimestamps">
-                      <span className={`status-pill ${e.ots ? 'warn' : 'neutral'}`}>
-                        {e.ots ? 'Berkas .ots Tersimpan' : 'Belum Disegel OTS'}
-                      </span>
-                    </td>
-                    <td data-label="Waktu Penyegelan">{new Date(e.captured_at).toLocaleString('id-ID')}</td>
-                  </tr>
-                ))}
+                {items.slice(0, 5).map((e) => {
+                  const otsBadge = getDashboardOtsBadge(e)
+                  return (
+                    <tr key={e.id}>
+                      <td data-label="Nama Berkas"><strong>{e.name}</strong></td>
+                      <td data-label="SHA-256"><code>{e.sha256.slice(0, 18)}…</code></td>
+                      <td data-label="OpenTimestamps">
+                        <span className={`status-pill ${otsBadge.tone}`}>
+                          {otsBadge.label}
+                        </span>
+                      </td>
+                      <td data-label="Waktu Penyegelan">{new Date(e.captured_at).toLocaleString('id-ID')}</td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>

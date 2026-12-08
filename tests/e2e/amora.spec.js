@@ -78,7 +78,10 @@ test.describe('Amora AI — E2E Functional & Security Suite', () => {
     await page.getByRole('button', { name: /Buat Daftar Periksa & Pelacak/i }).click()
     await expect(page.getByText(/Dicatat Pengguna/i).first()).toBeVisible()
 
-    // Rujukan Hukum resmi (kosong -> pesan tepat)
+    // Rujukan Hukum resmi (korpus kosong deterministik -> pesan tepat)
+    await page.route('**/rest/v1/legal_corpus*', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+    )
     await page.goto('/app/hukum')
     await page.getByPlaceholder(/kekerasan seksual berbasis elektronik/i).fill('pemerasan')
     await page.getByRole('button', { name: /Cari Rujukan Resmi/i }).click()
@@ -140,5 +143,57 @@ test.describe('Amora AI — E2E Functional & Security Suite', () => {
     })
     await expect(page.getByText(/VERIFIKASI GAGAL/i)).toBeVisible()
     await expect(page.getByText('Hash Berkas Tidak Cocok')).toBeVisible()
+  })
+
+  test('TEST 5, 10, 11 & 12: Route guard RBAC, AI Case Prep SIMULASI, consent_log, mobile drawer & logout aman', async ({ page }) => {
+    // 1. Pengunjung belum login diarahkan dari /app ke /masuk
+    await page.goto('/app')
+    await expect(page).toHaveURL(/\/masuk$/)
+
+    // 2. Masuk Mode Tamu (peran korban lokal)
+    await page.getByRole('button', { name: /Masuk Mode Tamu/i }).click()
+    await expect(page).toHaveURL(/\/app$/)
+
+    // 3. Rute tidak berwenang (/app/admin & /app/kasus-masuk) diblokir untuk peran korban
+    await page.goto('/app/admin')
+    await expect(page).toHaveURL(/\/app$/)
+    await page.goto('/app/kasus-masuk')
+    await expect(page).toHaveURL(/\/app$/)
+
+    // 4. AI Case Preparation Assistant menampilkan label SIMULASI & menyamarkan PII saat server AI tidak aktif
+    await page.goto('/app/brankas')
+    await page.locator('input[type="file"]').first().setInputFiles({
+      name: 'bukti-ai-test.txt',
+      mimeType: 'text/plain',
+      buffer: Buffer.from('BUKTI_AI_TEST', 'utf8'),
+    })
+    await expect(page.getByText('bukti-ai-test.txt').first()).toBeVisible()
+
+    await page.goto('/app/kasus-saya')
+    await page.getByPlaceholder(/Tuliskan urutan kejadian/i).fill('Ancaman dikirim ke email saya rahasia@contoh.id dan WA 081299998888.')
+    await page.getByRole('button', { name: /Buka Asisten AI/i }).click()
+    await page.getByRole('button', { name: /Rapikan Kronologi & Buat Draf/i }).click()
+    await expect(page.getByText(/Label Keluaran: SIMULASI/i)).toBeVisible()
+    const draftVal = await page.locator('.ai-output-card textarea').inputValue()
+    expect(draftVal).not.toContain('rahasia@contoh.id')
+    expect(draftVal).not.toContain('081299998888')
+
+    // 5. Privasi: Perubahan persetujuan dicatat di consent_log
+    await page.goto('/app/privasi')
+    await page.getByRole('button', { name: /Tidak Aktif \(Setujui\)/i }).first().click()
+    await expect(page.getByText(/dicatat dalam riwayat persetujuan/i)).toBeVisible()
+    const consentLog = await page.evaluate(() => localStorage.getItem('amora_ai_consent_log'))
+    expect(consentLog).toContain('ai_redacted_analysis')
+
+    // 6. Mobile drawer (390px) & logout aman
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByRole('button', { name: /Buka menu navigasi/i }).click()
+    await expect(page.locator('.mobile-drawer.open')).toBeVisible()
+    await page.getByRole('button', { name: /Tutup menu/i }).click()
+    await expect(page.locator('.mobile-drawer.open')).toHaveCount(0)
+
+    await page.goto('/app/keamanan')
+    await page.getByRole('button', { name: /Keluar Akun dengan Aman/i }).click()
+    await expect(page).toHaveURL(/\/masuk$/)
   })
 })

@@ -10,7 +10,6 @@ export default function Dropzone({ onFiles, multiple = true, label, hint }) {
       className={`drop ${over ? 'over' : ''}`}
       role="button"
       tabIndex={0}
-      aria-label={label}
       onClick={() => input.current?.click()}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') {

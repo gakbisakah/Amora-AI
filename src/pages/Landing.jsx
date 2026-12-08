@@ -34,7 +34,7 @@ export default function Landing() {
       {/* Top Navigation */}
       <header className="public-header">
         <div className="public-header-inner">
-          <Link to="/" className="public-brand" aria-label="Beranda Amora AI">
+          <Link to="/" className="public-brand">
             <Logo />
           </Link>
           <nav className="public-nav" aria-label="Navigasi utama">

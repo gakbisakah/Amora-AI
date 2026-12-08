@@ -73,6 +73,14 @@ a {
   text-decoration: none;
 }
 
+.empty a,
+p a:not([class]),
+li a:not([class]) {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 500;
+}
+
 a:hover {
   text-decoration: underline;
 }
