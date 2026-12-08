@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import Dropzone from '../components/Dropzone.jsx'
-import Logo from '../components/Logo.jsx'
+import PublicLayout from '../components/PublicLayout.jsx'
 import { sha256File, verifySignature, verifyManifestSignerFingerprint } from '../lib/crypto.js'
 import { lookupRegisteredKey } from '../lib/keystore.js'
 import { verifyOtsProof, verifyRfc3161Token } from '../lib/ots.js'
@@ -246,20 +245,5 @@ export default function Verifier({ isPublic = false }) {
 
   if (!isPublic) return content
 
-  return (
-    <div className="public-shell">
-      <header className="public-header">
-        <Link to="/" className="public-brand">
-          <Logo />
-        </Link>
-        <nav className="public-nav" aria-label="Navigasi publik">
-          <Link to="/verifikasi" className="navlink active">Verifikasi</Link>
-          <Link to="/transparansi" className="navlink">Transparansi</Link>
-          <Link to="/bantuan" className="navlink">Bantuan</Link>
-          <Link to="/masuk" className="btn sm">Masuk</Link>
-        </nav>
-      </header>
-      <main className="public-main">{content}</main>
-    </div>
-  )
+  return <PublicLayout>{content}</PublicLayout>
 }

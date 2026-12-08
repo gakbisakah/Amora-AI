@@ -231,14 +231,19 @@ const modes = {
 }
 
 export default async function handler(req, res) {
-  if (req.method !== 'POST') return res.status(405).end()
+  if (req.method === 'OPTIONS') return res.status(204).end()
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
   const clientKey = String(req.headers?.['x-forwarded-for'] || req.socket?.remoteAddress || 'local')
   if (!checkRate(clientKey)) {
     return res.status(429).json({ error: 'Terlalu banyak permintaan AI. Silakan coba beberapa saat lagi.' })
   }
   if (!getGroqKey()) return res.status(503).json({ error: 'Kunci layanan AI belum diatur di server' })
   try {
-    const { mode, ...body } = req.body || {}
+    let parsedBody = req.body || {}
+    if (typeof parsedBody === 'string') {
+      parsedBody = parsedBody ? JSON.parse(parsedBody) : {}
+    }
+    const { mode, ...body } = parsedBody
     if (!modes[mode]) return res.status(400).json({ error: 'mode tidak dikenal' })
     res.status(200).json(await modes[mode](body))
   } catch {

@@ -18,6 +18,28 @@ Amora AI adalah aplikasi web **zero-upload** berbasis React + Vite dan Supabase 
    - `npm test`
    - `npm run build`
 
+## Deploy ke Vercel & Auto-Deploy Setiap Push
+Konfigurasi Vercel sudah disiapkan di `vercel.json` (framework `vite`, output `dist`, SPA rewrite ke `/index.html` tanpa 404 pada semua rute, serta serverless function `/api/ai`).
+
+### Cara 1 — Integrasi Git Bawaan Vercel (Disarankan)
+1. Buka [Vercel Dashboard](https://vercel.com/new) → **Import Git Repository** → pilih repositori GitHub ini (`main`).
+2. Pastikan pengaturan proyek:
+   - **Framework Preset**: `Vite`
+   - **Root Directory**: `.` (kosongkan/root)
+   - **Build Command**: `npm run build`
+   - **Output Directory**: `dist`
+3. Tambahkan Environment Variables di Vercel (**Project Settings → Environment Variables**):
+   - `VITE_SUPABASE_URL` (opsional, untuk login & sinkronisasi cloud)
+   - `VITE_SUPABASE_ANON_KEY` (opsional)
+   - `GROQ_API_KEY` (opsional, untuk endpoint server `/api/ai`, **jangan** diawali `VITE_`)
+4. Setelah terhubung, setiap kali Anda menjalankan `git push origin main`, Vercel akan otomatis mem-build dan memperbarui deployment produksi terbaru.
+
+### Cara 2 — Auto-Deploy via GitHub Actions
+Workflow `.github/workflows/deploy-vercel.yml` akan otomatis berjalan pada setiap `push` ke `main` (setelah `lint` & `test` lulus) jika Anda menambahkan 3 GitHub Actions Secrets berikut di **Settings → Secrets and variables → Actions**:
+- `VERCEL_TOKEN`
+- `VERCEL_ORG_ID`
+- `VERCEL_PROJECT_ID`
+
 ## Migrasi Supabase & Edge Function
 - Terapkan migrasi SQL di `supabase/migrations/202612070001_amora_security_full.sql`.
 - Deploy Edge Function terverifikasi JWT: `npm run deploy:edge` (set `GROQ_API_KEY` di Supabase Secrets).

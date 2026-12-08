@@ -1,6 +1,5 @@
-import { Link } from 'react-router-dom'
 import config from '../../config.json'
-import Logo from '../components/Logo.jsx'
+import PublicLayout from '../components/PublicLayout.jsx'
 
 const SERVICES = [
   {
@@ -88,20 +87,5 @@ export default function Support({ isPublic = false }) {
 
   if (!isPublic) return content
 
-  return (
-    <div className="public-shell">
-      <header className="public-header">
-        <Link to="/" className="public-brand">
-          <Logo />
-        </Link>
-        <nav className="public-nav" aria-label="Navigasi publik">
-          <Link to="/verifikasi" className="navlink">Verifikasi</Link>
-          <Link to="/transparansi" className="navlink">Transparansi</Link>
-          <Link to="/bantuan" className="navlink active">Bantuan</Link>
-          <Link to="/masuk" className="btn sm">Masuk</Link>
-        </nav>
-      </header>
-      <main className="public-main">{content}</main>
-    </div>
-  )
+  return <PublicLayout>{content}</PublicLayout>
 }

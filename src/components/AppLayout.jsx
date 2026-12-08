@@ -1,8 +1,7 @@
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth.jsx'
 import { useI18n } from '../lib/i18n.jsx'
 import Logo from './Logo.jsx'
-import { quickExit } from './QuickExit.jsx'
 import { getSecurityPrefs } from './DisguiseOverlay.jsx'
 
 const MOBILE_NAV_META = {
@@ -19,11 +18,17 @@ const MOBILE_NAV_META = {
 }
 
 export default function AppLayout() {
-  const { isGuest, roleConfig } = useAuth()
+  const { isGuest, roleConfig, signOut } = useAuth()
   const { t, dataSaver } = useI18n()
   const location = useLocation()
+  const navigate = useNavigate()
   const allMobileNav = [...roleConfig.navMain, ...roleConfig.navTools].slice(0, 5)
   const prefs = getSecurityPrefs()
+
+  const handleSignOut = async () => {
+    await signOut()
+    navigate('/masuk', { replace: true })
+  }
 
   return (
     <div className="shell">
@@ -37,14 +42,6 @@ export default function AppLayout() {
             <Logo light />
             <span className="side-status">{roleConfig.badge}</span>
           </div>
-          <button
-            type="button"
-            className="side-top-exit"
-            onClick={quickExit}
-            title="Keluar cepat & bersihkan data lokal"
-          >
-            {t('quickExit')}
-          </button>
         </div>
 
         <nav aria-label="Menu utama">
@@ -89,8 +86,8 @@ export default function AppLayout() {
               Kunci Penyamaran
             </button>
           )}
-          <button type="button" className="btn-exit" onClick={quickExit}>
-            {t('quickExit')}
+          <button type="button" className="btn-exit" onClick={handleSignOut}>
+            Keluar Akun
           </button>
         </div>
       </aside>

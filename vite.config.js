@@ -51,6 +51,11 @@ export default defineConfig(({ mode }) => {
     if (process.env[k] === undefined) process.env[k] = v
   }
   return {
+    base: '/',
+    build: {
+      outDir: 'dist',
+      emptyOutDir: true,
+    },
     plugins: [react(), localApiMiddleware()],
   }
 })

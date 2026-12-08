@@ -3,7 +3,7 @@
     "name": "Amora AI",
     "locale": "id-ID",
     "quickExitPath": "/",
-    "quickExitUrl": "https://id.wikipedia.org/wiki/Cuaca",
+    "quickExitUrl": "https://www.google.com",
     "quickExitEscWindowMs": 700,
     "defaultRole": "korban",
     "autoLockMinutes": 5,

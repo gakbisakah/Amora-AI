@@ -149,7 +149,7 @@ export async function panicWipe({ supabaseClient = null, redirect = true, target
     targetUrl ||
     (typeof import.meta !== 'undefined' && import.meta.env?.VITE_QUICK_EXIT_URL) ||
     config.app.quickExitUrl ||
-    'https://id.wikipedia.org/wiki/Cuaca'
+    'https://www.google.com'
 
   // 1. Bersihkan synchronous storages seketika
   try { sessionStorage.clear() } catch {}

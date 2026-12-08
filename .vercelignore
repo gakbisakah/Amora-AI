@@ -1,0 +1,16 @@
+node_modules
+dist
+.git
+.github
+.idea
+.env
+.env.*
+!.env.example
+docs
+tests
+supabase
+playwright.config.js
+vitest.config.js
+eslint.config.js
+final.md
+*.log
