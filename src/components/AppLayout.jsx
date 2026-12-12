@@ -90,8 +90,8 @@ export default function AppLayout() {
     try {
       sessionStorage.clear()
     } catch {}
+    navigate('/', { replace: true })
     await signOut()
-    navigate('/masuk', { replace: true })
   }
 
   const allowed = roleConfig.allowedRoutes || []

@@ -5,7 +5,7 @@ import { useAuth } from '../lib/auth.jsx'
 import { validatePassword } from '../lib/security.js'
 import Logo from '../components/Logo.jsx'
 
-export function AuthPanel({ initialMode = 'login', embedded = false }) {
+export function AuthPanel({ initialMode = 'login', embedded = false, onBackToTop }) {
   const { signIn, signUp, signInAsGuest } = useAuth()
   const nav = useNavigate()
   const location = useLocation()
@@ -134,9 +134,13 @@ export function AuthPanel({ initialMode = 'login', embedded = false }) {
               <Link to="/" className="back">← Beranda</Link>
             </div>
           )}
-          {!embedded && (
+          {embedded && onBackToTop ? (
+            <button type="button" className="back back-btn" onClick={onBackToTop}>
+              ↑ Kembali ke slide awal
+            </button>
+          ) : !embedded ? (
             <Link to="/" className="back desktop-only-back">← Kembali ke beranda</Link>
-          )}
+          ) : null}
 
           <div className="auth-head">
             <span className="auth-kicker">

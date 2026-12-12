@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { AlertTriangle, ShieldCheck } from 'lucide-react'
 import config from '../../config.json'
 import { supabase } from '../lib/supabase.js'
@@ -30,6 +31,7 @@ const PURPOSES = [
 
 export default function Privacy() {
   const { user, isGuest, signOut } = useAuth()
+  const navigate = useNavigate()
   const [logs, setLogs] = useState([])
   const [showDeleteModal, setShowDeleteModal] = useState(false)
   const [confirmDeleteText, setConfirmDeleteText] = useState('')
@@ -99,10 +101,10 @@ export default function Privacy() {
         if (error) throw error
       }
       await panicWipe({ supabaseClient: supabase, redirect: false })
-      await signOut()
       setShowDeleteModal(false)
       setConfirmDeleteText('')
-      setMsg('Seluruh data aplikasi, kunci lokal di peramban ini, dan data akun Anda telah dihapus secara permanen.')
+      navigate('/', { replace: true })
+      await signOut()
     } catch (x) {
       setErr(x.message || 'Gagal menghapus data di server.')
     } finally {

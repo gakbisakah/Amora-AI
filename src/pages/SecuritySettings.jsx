@@ -56,8 +56,8 @@ export default function SecuritySettings() {
     try {
       sessionStorage.clear()
     } catch {}
+    navigate('/', { replace: true })
     await signOut()
-    navigate('/masuk', { replace: true })
   }
 
   const activeKey = keys.find((k) => k.active)

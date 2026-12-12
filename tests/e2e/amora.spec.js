@@ -193,6 +193,9 @@ test.describe('Amora AI — E2E Functional & Security Suite', () => {
 
     await page.goto('/app/keamanan')
     await page.getByRole('button', { name: /Keluar Akun dengan Aman/i }).click()
-    await expect(page).toHaveURL(/\/masuk$/)
+    await expect(page).toHaveURL(/\/$/)
+    await expect(
+      page.getByRole('heading', { name: /Jembatan bukti digital yang utuh antara warga dan layanan hukum\./i })
+    ).toBeVisible()
   })
 })
