@@ -282,10 +282,6 @@ export default function AppLayout() {
               </span>
             )}
             <span className="role-chip">{roleConfig.label}</span>
-            <button type="button" className="btn-ghost sm header-logout-btn" onClick={handleSignOut}>
-              <LogOut size={15} aria-hidden="true" />
-              <span>Keluar</span>
-            </button>
           </div>
         </header>
 

@@ -1,5 +1,5 @@
-import { Link, NavLink } from 'react-router-dom'
-import Logo from './Logo.jsx'
+import { Link } from 'react-router-dom'
+import { ArrowLeft } from 'lucide-react'
 import { useI18n } from '../lib/i18n.jsx'
 
 export default function PublicLayout({ children }) {
@@ -11,27 +11,14 @@ export default function PublicLayout({ children }) {
         {t('skipToContent')}
       </a>
 
-      <header className="public-header">
-        <div className="public-header-inner">
-          <Link to="/" className="public-brand">
-            <Logo />
-          </Link>
-          <nav className="public-nav" aria-label="Navigasi publik">
-            <NavLink to="/verifikasi" className={({ isActive }) => `pub-link ${isActive ? 'active' : ''}`}>
-              Verifikasi Bukti
-            </NavLink>
-            <NavLink to="/bantuan" className={({ isActive }) => `pub-link ${isActive ? 'active' : ''}`}>
-              Bantuan Darurat
-            </NavLink>
-            <Link to="/masuk" className="btn-primary sm">
-              Masuk
-            </Link>
-          </nav>
-        </div>
-      </header>
-
       <main id="main-content" className="public-main" tabIndex={-1}>
         <div className="content-container">
+          <div style={{ marginBottom: '1rem' }}>
+            <Link to="/" className="btn-secondary sm">
+              <ArrowLeft size={15} aria-hidden="true" />
+              Kembali ke Beranda
+            </Link>
+          </div>
           {children}
           <footer className="app-legal-footer">{t('legalFooter')}</footer>
         </div>

@@ -114,7 +114,7 @@ export default function Support({ isPublic = false }) {
         <div className="notice-warn" style={{ marginTop: '0.75rem' }}>
           <ShieldAlert size={16} aria-hidden="true" className="notice-icon" />
           <div>
-            <strong>Langkah aman pertama:</strong> Jangan kirim uang atau konten tambahan kepada pelaku. Amankan tangkapan layar dan URL profil di Brankas Bukti. Tekan <strong>Keluar Cepat</strong> (atau <code>Esc</code> 2x) bila lingkungan sekitar tidak aman.
+            <strong>Langkah aman pertama:</strong> Jangan kirim uang atau konten tambahan kepada pelaku. Amankan tangkapan layar dan URL profil di Brankas Bukti. Gunakan tombol <strong>Keluar</strong> bila lingkungan sekitar tidak aman.
           </div>
         </div>
       </section>

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ShieldCheck, ArrowLeft } from 'lucide-react'
+import '../landing-legacy.css'
 import { useAuth } from '../lib/auth.jsx'
 import { validatePassword } from '../lib/security.js'
 import Logo from '../components/Logo.jsx'
 
-export function AuthPanel({ initialMode = 'login' }) {
+export function AuthPanel({ initialMode = 'login', embedded = false }) {
   const { signIn, signUp, signInAsGuest } = useAuth()
   const nav = useNavigate()
   const location = useLocation()
@@ -41,7 +41,11 @@ export function AuthPanel({ initialMode = 'login' }) {
   const switchTab = (nextMode) => {
     setErr('')
     setNotice('')
-    nav(nextMode === 'register' ? '/daftar' : '/masuk')
+    if (embedded) {
+      setMode(nextMode)
+    } else {
+      nav(nextMode === 'register' ? '/daftar' : '/masuk')
+    }
   }
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
@@ -72,10 +76,16 @@ export function AuthPanel({ initialMode = 'login' }) {
         const msg = f.inviteCode.trim()
           ? 'Akun berhasil dibuat. Jika kode undangan belum ditukar saat verifikasi email, Anda dapat menukarnya di Pengaturan Keamanan setelah masuk.'
           : 'Akun Pelapor/Korban berhasil dibuat. Silakan masuk dengan email dan kata sandi Anda.'
-        nav('/masuk', {
-          replace: true,
-          state: { registeredEmail: cleanEmail, notice: msg },
-        })
+        if (embedded) {
+          setMode('login')
+          setF((prev) => ({ ...prev, email: cleanEmail, password: '', inviteCode: '' }))
+          setNotice(msg)
+        } else {
+          nav('/masuk', {
+            replace: true,
+            state: { registeredEmail: cleanEmail, notice: msg },
+          })
+        }
       } else {
         await signIn(f.email, f.password)
         nav('/app')
@@ -93,18 +103,53 @@ export function AuthPanel({ initialMode = 'login' }) {
   }
 
   return (
-    <div className="auth-shell">
-      <div className="auth-card-wrap">
-        <div className="auth-top-bar">
-          <Link to="/" className="public-brand">
-            <Logo />
-          </Link>
-          <Link to="/" className="btn-ghost sm">
-            <ArrowLeft size={15} aria-hidden="true" /> Kembali ke Beranda
-          </Link>
+    <div className="auth-seamless slide-inset-reveal">
+      <aside className="auth-left">
+        <Logo light monogram />
+        <div className="auth-left-top">
+          <h2>
+            Amankan Bukti Digital.
+            <br />
+            <span className="auth-grad-text">Tetap Utuh di Perangkat Anda.</span>
+          </h2>
+          <p className="auth-left-desc">
+            Sidik jari SHA-256, tanda tangan ECDSA non-extractable, enkripsi E2EE, dan laporan pra-forensik diproses 100% lokal tanpa mengunggah berkas asli.
+          </p>
         </div>
 
-        <main className="card auth-card">
+        <div className="auth-left-foot">
+          <span>100% Lokal</span>
+          <span>•</span>
+          <span>Tanpa Unggah Berkas</span>
+          <span>•</span>
+          <Link to="/verifikasi" className="auth-foot-accent">Verifikasi Publik →</Link>
+        </div>
+      </aside>
+
+      <main className="auth-right-seamless">
+        <div className="auth-panel-inner">
+          {!embedded && (
+            <div className="auth-mobile-brand">
+              <Logo monogram />
+              <Link to="/" className="back">← Beranda</Link>
+            </div>
+          )}
+          {!embedded && (
+            <Link to="/" className="back desktop-only-back">← Kembali ke beranda</Link>
+          )}
+
+          <div className="auth-head">
+            <span className="auth-kicker">
+              {register ? 'PENDAFTARAN AKUN PELAPOR' : 'SESI MASUK AKUN'}
+            </span>
+            <h1>{register ? 'Buat Akun Baru' : 'Masuk ke Amora AI'}</h1>
+            <p>
+              {register
+                ? 'Pendaftaran publik hanya membuat akun Pelapor/Korban. Peran Pendamping Hukum atau Penyidik memerlukan kode undangan lembaga sekali pakai.'
+                : 'Masukkan email dan kata sandi Anda. Sandi salah akan ditolak demi keamanan data.'}
+            </p>
+          </div>
+
           <div className="auth-tabs" role="tablist" aria-label="Pilih mode autentikasi">
             <button
               type="button"
@@ -122,41 +167,45 @@ export function AuthPanel({ initialMode = 'login' }) {
               className={`auth-tab ${register ? 'active' : ''}`}
               onClick={() => switchTab('register')}
             >
-              Daftar Akun
+              Daftar Akun Baru
             </button>
-          </div>
-
-          <div className="auth-head">
-            <h1>{register ? 'Daftar Akun Baru' : 'Masuk ke Amora AI'}</h1>
-            <p className="sub">
-              {register
-                ? 'Pendaftaran publik selalu menetapkan peran awal Pelapor/Korban dari server. Peran Pendamping Hukum atau Penyidik hanya diberikan melalui kode undangan lembaga.'
-                : 'Masukkan email dan kata sandi akun Anda untuk mengakses ruang kerja preservasi bukti.'}
-            </p>
           </div>
 
           {err && <p className="err" role="alert">{err}</p>}
           {notice && <p className="ok" role="status">{notice}</p>}
 
-          <form className="panel-form" onSubmit={submit}>
-            {register && (
+          <form className="auth-form-clean" onSubmit={submit}>
+            {register ? (
+              <div className="auth-fields-2">
+                <label>
+                  Nama panggilan (boleh samaran)
+                  <input value={f.name} onChange={set('name')} placeholder="Boleh nama samaran" />
+                </label>
+                <label>
+                  Alamat Email
+                  <input
+                    type="email"
+                    required
+                    value={f.email}
+                    onChange={set('email')}
+                    placeholder="nama@email.com"
+                    autoComplete="email"
+                  />
+                </label>
+              </div>
+            ) : (
               <label>
-                Nama Panggilan (boleh nama samaran)
-                <input value={f.name} onChange={set('name')} placeholder="Boleh nama samaran" />
+                Alamat Email
+                <input
+                  type="email"
+                  required
+                  value={f.email}
+                  onChange={set('email')}
+                  placeholder="nama@email.com"
+                  autoComplete="email"
+                />
               </label>
             )}
-
-            <label>
-              Alamat Email
-              <input
-                type="email"
-                required
-                value={f.email}
-                onChange={set('email')}
-                placeholder="nama@email.com"
-                autoComplete="email"
-              />
-            </label>
 
             <label>
               Kata Sandi
@@ -172,7 +221,7 @@ export function AuthPanel({ initialMode = 'login' }) {
                 />
                 <button
                   type="button"
-                  className="btn-ghost sm pw-toggle"
+                  className="pw-toggle"
                   onClick={() => setShowPw((v) => !v)}
                   aria-label={showPw ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
                 >
@@ -193,27 +242,28 @@ export function AuthPanel({ initialMode = 'login' }) {
               </label>
             )}
 
-            <button type="submit" className="btn-primary full-width" disabled={busy}>
-              {busy ? 'Memproses…' : register ? 'Buat Akun' : 'Masuk'}
+            <button type="submit" className="btn lg auth-submit" disabled={busy}>
+              {busy ? 'Memproses…' : register ? 'Daftar Akun →' : 'Masuk →'}
             </button>
           </form>
 
-          <div className="auth-divider">
-            <span>atau gunakan secara lokal</span>
+          <div className="auth-quick-wrap">
+            <span>Ingin langsung mengamankan bukti tanpa membuat akun?</span>
+            <button
+              type="button"
+              className="ghost auth-guest-btn"
+              onClick={enterGuestMode}
+            >
+              Masuk Mode Tamu (Lokal di Perangkat Ini)
+            </button>
+            <div className="auth-public-links">
+              <Link to="/verifikasi">Verifikator Publik (Tanpa Login)</Link>
+              <span>·</span>
+              <Link to="/bantuan">Bantuan Darurat</Link>
+            </div>
           </div>
-
-          <button type="button" className="btn-secondary full-width" onClick={enterGuestMode}>
-            <ShieldCheck size={16} aria-hidden="true" />
-            Masuk Mode Tamu (Lokal di Perangkat Ini)
-          </button>
-
-          <div className="auth-public-links">
-            <Link to="/verifikasi">Verifikator Publik (Tanpa Login)</Link>
-            <span>·</span>
-            <Link to="/bantuan">Bantuan Darurat</Link>
-          </div>
-        </main>
-      </div>
+        </div>
+      </main>
     </div>
   )
 }

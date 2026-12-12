@@ -1,6 +1,5 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './lib/auth.jsx'
-import QuickExit from './components/QuickExit.jsx'
 import AppLayout from './components/AppLayout.jsx'
 import Landing from './pages/Landing.jsx'
 import { Login, Register } from './pages/Auth.jsx'
@@ -32,9 +31,7 @@ function RoleGuard({ route, children }) {
 
 export default function App() {
   return (
-    <>
-      <QuickExit />
-      <Routes>
+    <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/masuk" element={<Login />} />
         <Route path="/daftar" element={<Register />} />
@@ -57,6 +54,5 @@ export default function App() {
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-    </>
   )
 }

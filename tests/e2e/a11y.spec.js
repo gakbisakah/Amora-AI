@@ -41,6 +41,7 @@ test.describe('TEST 13 — Responsive Layout (360px–1440px) & WCAG 2.2 AA Acce
 
     for (const route of PUBLIC_ROUTES) {
       await page.goto(route)
+      if (route === '/' || route === '/masuk') await page.waitForTimeout(850)
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
         .analyze()

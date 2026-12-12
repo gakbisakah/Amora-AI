@@ -1,290 +1,399 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import {
-  ShieldCheck,
-  Lock,
-  FolderLock,
-  Share2,
-  FileSearch,
-  ClipboardList,
-  Copy,
-  Check,
-  PhoneCall,
-  ArrowRight,
-  ExternalLink,
-} from 'lucide-react'
-import config from '../../config.json'
-import Logo from '../components/Logo.jsx'
+import '../landing-legacy.css'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Dropzone from '../components/Dropzone.jsx'
 import { sha256File } from '../lib/crypto.js'
+import { AuthPanel } from './Auth.jsx'
+
+const SLIDES = [
+  { label: 'Sambutan & Uji Hash', anim: 'slide-clip-reveal' },
+  { label: 'Pelayanan Publik', anim: 'slide-flip-3d' },
+  { label: 'Rantai Integritas', anim: 'slide-circle-reveal' },
+  { label: 'Modul & Peran', anim: 'slide-tilt-rise' },
+  { label: 'Masuk & Daftar Akun', anim: 'slide-inset-reveal' },
+]
 
 export default function Landing() {
-  const [hashResult, setHashResult] = useState(null)
+  const [active, setActive] = useState(0)
+  const [returningTop, setReturningTop] = useState(false)
+  const [authMode, setAuthMode] = useState('login')
+  const [h, setH] = useState(null)
   const [copied, setCopied] = useState(false)
 
-  const handleCopy = () => {
-    if (!hashResult) return
-    navigator.clipboard?.writeText(hashResult.hash)
+  const wheelLock = useRef(false)
+  const touchStart = useRef(null)
+  const stageRef = useRef(null)
+  const total = SLIDES.length
+
+  const goTo = useCallback(
+    (idx, fromTopBtn = false) => {
+      setReturningTop(Boolean(fromTopBtn))
+      setActive(Math.max(0, Math.min(total - 1, idx)))
+    },
+    [total]
+  )
+
+  const openAuthSlide = (mode) => {
+    setAuthMode(mode)
+    goTo(total - 1)
+  }
+
+  useEffect(() => {
+    if (stageRef.current) {
+      stageRef.current.scrollTop = 0
+    }
+  }, [active])
+
+  useEffect(() => {
+    const onKey = (e) => {
+      const tag = e.target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.key === 'ArrowDown' || e.key === 'PageDown') {
+        e.preventDefault()
+        goTo(active + 1)
+      } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+        e.preventDefault()
+        goTo(active - 1)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [active, goTo])
+
+  const onWheel = (e) => {
+    if (wheelLock.current || Math.abs(e.deltaY) < 28) return
+    const el = stageRef.current
+    if (el) {
+      const canScrollDown = el.scrollTop + el.clientHeight < el.scrollHeight - 4
+      const canScrollUp = el.scrollTop > 4
+      if ((e.deltaY > 0 && canScrollDown) || (e.deltaY < 0 && canScrollUp)) return
+    }
+    wheelLock.current = true
+    goTo(active + (e.deltaY > 0 ? 1 : -1))
+    setTimeout(() => { wheelLock.current = false }, 720)
+  }
+
+  const onTouchStart = (e) => {
+    const el = stageRef.current
+    const atTop = !el || el.scrollTop <= 6
+    const atBottom = !el || el.scrollTop + el.clientHeight >= el.scrollHeight - 6
+    touchStart.current = {
+      y: e.touches[0]?.clientY ?? null,
+      atTop,
+      atBottom,
+    }
+  }
+
+  const onTouchEnd = (e) => {
+    const start = touchStart.current
+    touchStart.current = null
+    if (!start || start.y === null) return
+    const endY = e.changedTouches[0]?.clientY ?? start.y
+    const dy = start.y - endY
+    if (Math.abs(dy) < 60) return
+    const el = stageRef.current
+    const nowAtTop = !el || el.scrollTop <= 6
+    const nowAtBottom = !el || el.scrollTop + el.clientHeight >= el.scrollHeight - 6
+    if (dy > 0 && start.atBottom && nowAtBottom) {
+      goTo(active + 1)
+    } else if (dy < 0 && start.atTop && nowAtTop) {
+      goTo(active - 1)
+    }
+  }
+
+  const copyHash = () => {
+    if (!h) return
+    navigator.clipboard.writeText(h.hash)
     setCopied(true)
     setTimeout(() => setCopied(false), 1800)
   }
 
   return (
-    <div className="landing-page">
-      {/* Top Navigation */}
-      <header className="public-header">
-        <div className="public-header-inner">
-          <Link to="/" className="public-brand">
-            <Logo />
-          </Link>
-          <nav className="public-nav" aria-label="Navigasi utama">
-            <Link to="/verifikasi" className="pub-link">Verifikasi Bukti</Link>
-            <Link to="/bantuan" className="pub-link">Bantuan Darurat</Link>
-            <Link to="/masuk" className="btn-secondary sm">Masuk</Link>
-            <Link to="/daftar" className="btn-primary sm">Daftar</Link>
-          </nav>
-        </div>
-      </header>
-
-      <main>
-        {/* 1. HERO */}
-        <section className="landing-hero">
-          <div className="landing-container hero-grid">
-            <div>
-              <span className="hero-badge">
-                <Lock size={14} aria-hidden="true" />
-                Preservasi Bukti Digital Pra-Forensik · SDG 16
-              </span>
-              <h1>Amankan Bukti Digital. Kendalikan Akses. Perkuat Langkah Menuju Keadilan.</h1>
-              <p className="hero-lead">
-                Platform preservasi bukti digital pra-forensik yang membantu korban KBGO mengamankan bukti secara lokal, membagikannya secara aman, dan mengelola tindak lanjut pelaporan.
-              </p>
-              <div className="btns" style={{ marginTop: '1.5rem' }}>
-                <Link to="/masuk" className="btn-primary lg">
-                  Mulai Amankan Bukti
-                  <ArrowRight size={17} aria-hidden="true" />
-                </Link>
-                <Link to="/verifikasi" className="btn-secondary lg">
-                  Coba Verifikasi Bukti
-                </Link>
-              </div>
-              <p className="hero-disclaimer">
-                Amora AI adalah platform dukungan independen dan bukan pengganti aparat penegak hukum, sistem pelaporan resmi kepolisian, ataupun lembaga hukum resmi.
-              </p>
-            </div>
-
-            {/* Widget Uji SHA-256 Lokal */}
-            <div className="card hero-widget">
-              <div className="card-head-row">
-                <div>
-                  <span className="layer-num">Uji Kriptografi Lokal · Tanpa Login</span>
-                  <h2>Hitung SHA-256 di Perangkat Anda</h2>
+    <div
+      className="deck-shell"
+      onWheel={onWheel}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+    >
+      {/* Active Slide Stage (Animasi aktif di Desktop & Android) */}
+      <div
+        ref={stageRef}
+        key={`${active}-${returningTop ? 'top' : 'nav'}`}
+        className={`deck-stage ${returningTop && active === 0 ? 'slide-return-top' : SLIDES[active].anim} ${active === total - 1 ? 'full-bleed' : ''}`}
+      >
+        {/* SLIDE 0: HERO & UJI HASH LOKAL */}
+        {active === 0 && (
+          <div className="container">
+            <div className="hero deck-hero">
+              <div>
+                <div className="live-pill">
+                  <span className="live-dot" aria-hidden="true" />
+                  <span>100% Lokal di Peramban · Nol Unggahan Berkas</span>
                 </div>
-                <ShieldCheck size={20} className="text-teal" aria-hidden="true" />
+                <h1>
+                  Jembatan bukti digital yang <em>utuh</em> antara warga dan layanan hukum.
+                </h1>
+                <p className="lead">
+                  Amora AI menyegel tangkapan layar, video, dan percakapan ancaman secara kriptografis langsung di perangkat Anda, menelusuri kanal takedown resmi secara real-time, lalu merapikan lampiran pelaporan untuk UPTD PPA, Komdigi, LBH, dan Unit Siber Polri.
+                </p>
+                <div className="row">
+                  <button type="button" onClick={() => openAuthSlide('login')} className="btn lg">
+                    Masuk Akun →
+                  </button>
+                  <button type="button" onClick={() => openAuthSlide('register')} className="ghost lg">
+                    Daftar Akun Baru
+                  </button>
+                </div>
+                <div className="trust-strip">
+                  <span>SHA-256 &amp; ECDSA P-256</span>
+                  <span>Segel Waktu OpenTimestamps</span>
+                  <span>Verifikator Terbuka Anti-Manipulasi</span>
+                </div>
               </div>
-              <p className="sub">
-                Pilih satu berkas untuk melihat bagaimana sidik jari SHA-256 dihitung langsung di peramban tanpa mengunggah berkas asli.
-              </p>
-              <Dropzone
-                multiple={false}
-                label="Pilih atau letakkan satu berkas di sini"
-                hint="Berkas asli diproses di perangkat Anda dan tidak diunggah ke server."
-                onFiles={async ([f]) => {
-                  setCopied(false)
-                  setHashResult({ name: f.name, size: f.size, hash: await sha256File(f) })
-                }}
-              />
-              {hashResult && (
-                <div className="hash-result-box" aria-live="polite">
-                  <div className="hash-copy-row">
-                    <strong>{hashResult.name}</strong>
-                    <button type="button" className="btn-secondary sm" onClick={handleCopy}>
-                      {copied ? <Check size={14} /> : <Copy size={14} />}
-                      {copied ? 'Tersalin' : 'Salin'}
-                    </button>
+
+              <div className="live-window">
+                <div className="window-chrome">
+                  <div className="window-dots" aria-hidden="true"><span /><span /><span /></div>
+                  <span className="window-title">local-sha256-verifier · offline</span>
+                </div>
+                <div className="live-body">
+                  <div className="live-head">
+                    <h3>Uji sidik jari bukti sekarang, tanpa akun</h3>
+                    <p>Pilih atau seret satu berkas untuk melihat bagaimana integritasnya dikunci secara lokal.</p>
                   </div>
-                  <code className="hash-mono">{hashResult.hash}</code>
+                  <Dropzone
+                    multiple={false}
+                    label="Pilih atau letakkan satu berkas bukti di sini"
+                    hint="Dihitung langsung di peramban. Berkas asli tidak pernah diunggah."
+                    onFiles={async ([f]) => {
+                      setCopied(false)
+                      setH({ name: f.name, hash: await sha256File(f) })
+                    }}
+                  />
+                  {h && (
+                    <div className="hashout">
+                      <div className="hashout-top">
+                        <small><strong>{h.name}</strong></small>
+                        <button type="button" className="ghost sm" onClick={copyHash}>
+                          {copied ? 'Tersalin' : 'Salin hash'}
+                        </button>
+                      </div>
+                      <code>{h.hash}</code>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          </div>
-        </section>
-
-        {/* 2. PENJELASAN MASALAH */}
-        <section className="landing-section alt">
-          <div className="landing-container">
-            <div className="section-intro">
-              <span className="kicker">Mengapa Preservasi Bukti Penting</span>
-              <h2>Tantangan Nyata Korban Kekerasan Berbasis Gender Online (KBGO)</h2>
-              <p className="sub">
-                Korban sering memiliki tangkapan layar, video, atau rekaman ancaman, namun kesulitan menjaga keutuhan berkas dan mengelola proses pelaporan secara aman.
-              </p>
-            </div>
-            <div className="grid3">
-              <article className="card">
-                <h3>Bukti Mudah Rusak atau Diubah</h3>
-                <p className="sub">
-                  Pengiriman ulang melalui aplikasi pesan sering mengompresi gambar/video atau menghapus metadata, sementara pelaku dapat menghapus akun sewaktu-waktu.
-                </p>
-              </article>
-              <article className="card">
-                <h3>Risiko Kebocoran Privasi</h3>
-                <p className="sub">
-                  Mengunggah berkas bukti sensitif ke layanan penyimpanan awan biasa berisiko memperluas paparan data pribadi korban.
-                </p>
-              </article>
-              <article className="card">
-                <h3>Alur Pelaporan Terpecah</h3>
-                <p className="sub">
-                  Korban harus berhadapan dengan berbagai platform, nomor tiket, dan tahapan eskalasi tanpa catatan tindak lanjut yang terstruktur.
-                </p>
-              </article>
-            </div>
-          </div>
-        </section>
-
-        {/* 3. CARA KERJA AMORA */}
-        <section className="landing-section">
-          <div className="landing-container">
-            <div className="section-intro">
-              <span className="kicker">Cara Kerja Amora AI</span>
-              <h2>Satu Alur Terpadu dari Penyegelan hingga Verifikasi</h2>
-            </div>
-            <div className="grid4">
-              <article className="card">
-                <span className="step-pill">01</span>
-                <h3>Segel Secara Lokal</h3>
-                <p className="sub">Hitung SHA-256, tanda tangani dengan ECDSA P-256, dan buat Manifes JSON serta Laporan PDF langsung di perangkat Anda.</p>
-              </article>
-              <article className="card">
-                <span className="step-pill">02</span>
-                <h3>Cap Waktu Opsional</h3>
-                <p className="sub">Kirim hanya digest 32-byte SHA-256 ke OpenTimestamps (.ots) untuk mencatat bukti keberadaan berkas.</p>
-              </article>
-              <article className="card">
-                <span className="step-pill">03</span>
-                <h3>Bagikan E2EE</h3>
-                <p className="sub">Enkripsi metadata kasus dengan AES-256-GCM untuk Pendamping Hukum atau Penyidik, dengan masa berlaku dan pencabutan akses.</p>
-              </article>
-              <article className="card">
-                <span className="step-pill">04</span>
-                <h3>Verifikasi &amp; Tindak Lanjut</h3>
-                <p className="sub">Penerima memverifikasi 4 lapisan integritas secara lokal dan korban memantau progres pelaporan takedown.</p>
-              </article>
-            </div>
-          </div>
-        </section>
-
-        {/* 4. PRINSIP PRIVASI & KEAMANAN */}
-        <section className="landing-section alt">
-          <div className="landing-container">
-            <div className="section-intro">
-              <span className="kicker">Prinsip Privasi &amp; Keamanan</span>
-              <h2>Dirancang untuk Melindungi Korban Sejak Langkah Pertama</h2>
-            </div>
-            <div className="grid2">
-              <div className="card">
-                <h3>Berkas Asli Tidak Diunggah Saat Penyegelan</h3>
-                <p className="sub">
-                  Foto, video, audio, dan dokumen asli diproses secara lokal di peramban Anda. Hanya metadata kriptografis yang disinkronkan jika Anda menggunakan akun terdaftar sesuai persetujuan privasi.
-                </p>
-              </div>
-              <div className="card">
-                <h3>Otorisasi Berbasis Server &amp; E2EE</h3>
-                <p className="sub">
-                  Hak akses peran (`korban`, `pendamping`, `penyidik`, `admin`) ditegakkan oleh database PostgreSQL dengan Row Level Security (RLS), sementara kunci dekripsi E2EE tidak pernah dikirim ke server.
-                </p>
               </div>
             </div>
           </div>
-        </section>
+        )}
 
-        {/* 5. FITUR UTAMA PRODUK */}
-        <section className="landing-section">
-          <div className="landing-container">
-            <div className="section-intro">
-              <span className="kicker">Kapabilitas Inti</span>
-              <h2>Fitur Terfokus untuk Preservasi &amp; Akuntabilitas</h2>
+        {/* SLIDE 1: TANTANGAN & SOLUSI PELAYANAN PUBLIK */}
+        {active === 1 && (
+          <div className="container deck-centered">
+            <div className="sec-head deck-head-center">
+              <span className="kicker">Tantangan &amp; Solusi Layanan Publik</span>
+              <h2>Mengapa <em>Amora AI</em> dibutuhkan warga &amp; petugas?</h2>
+              <p>Menjembatani kesiapan bukti pelapor dengan kebutuhan verifikasi cepat dan transparan di institusi hukum.</p>
             </div>
-            <div className="grid2">
-              <article className="card feature-card">
-                <FolderLock size={20} className="text-teal" aria-hidden="true" />
+            <div className="grid2 deck-compare">
+              <article className="bento-card">
                 <div>
-                  <h3>Brankas Bukti Lokal</h3>
-                  <p className="sub">SHA-256, tanda tangan ECDSA P-256 non-extractable di IndexedDB, Manifes JSON, Laporan PDF pra-forensik, dan OpenTimestamps (.ots).</p>
+                  <span className="kicker">Hambatan Pelaporan Klasik</span>
+                  <h3>Bukti cepat rusak sebelum sempat diperiksa</h3>
+                  <ul className="deck-list">
+                    <li>Tangkapan layar terkompresi saat dikirim ulang sehingga keasliannya mudah dibantah.</li>
+                    <li>Pelaku menghapus akun atau menarik pesan sebelum URL profil permanen sempat dicatat.</li>
+                    <li>Tautan pelaporan platform sering usang sehingga korban bingung melapor ke mana.</li>
+                  </ul>
                 </div>
               </article>
-              <article className="card feature-card">
-                <Share2 size={20} className="text-teal" aria-hidden="true" />
+              <article className="bento-card dark">
                 <div>
-                  <h3>Berbagi Kasus E2EE &amp; Chain of Custody</h3>
-                  <p className="sub">Enkripsi AES-256-GCM sisi peramban, pengaturan kedaluwarsa, pencabutan akses seketika, serta riwayat aktivitas berantai SHA-256.</p>
+                  <span className="kicker kicker-light">Solusi Pra-Forensik Amora AI</span>
+                  <h3>Paket pelaporan terstandar &amp; siap triase</h3>
+                  <ul className="deck-list light">
+                    <li>Sidik jari SHA-256 &amp; tanda tangan ECDSA dibuat detik itu juga tanpa unggahan berkas.</li>
+                    <li>Laporan PDF &amp; Manifes JSON mempercepat verifikasi petugas tanpa mengulang kronologi.</li>
+                    <li>Penelusuran jalur takedown real-time terhubung ke kanal layanan publik resmi RI.</li>
+                  </ul>
+                </div>
+                <div className="agency-chips">
+                  <span className="agency-chip">UPTD PPA / SAPA 129</span>
+                  <span className="agency-chip">Aduan Konten Komdigi</span>
+                  <span className="agency-chip">Unit Siber Polri</span>
+                  <span className="agency-chip">LBH</span>
+                  <span className="agency-chip">StopNCII.org</span>
                 </div>
               </article>
-              <article className="card feature-card">
-                <FileSearch size={20} className="text-teal" aria-hidden="true" />
+            </div>
+          </div>
+        )}
+
+        {/* SLIDE 2: RANTAI INTEGRITAS T0 -> T2 */}
+        {active === 2 && (
+          <div className="container deck-centered">
+            <div className="sec-head deck-head-center">
+              <span className="kicker">Arsitektur Preservasi Bukti</span>
+              <h2>Tiga lapis <em>akuntabilitas</em> anti-manipulasi</h2>
+              <p>Setiap berkas dilindungi jejak matematis yang dapat diverifikasi silang oleh pelapor, pendamping, dan penyidik.</p>
+            </div>
+            <div className="chain-track deck-chain-big">
+              <article className="bento-card">
+                <span className="layer-num">T0 · Lokal di Perangkat</span>
+                <h3>Sidik Jari SHA-256 + ECDSA P-256</h3>
+                <p className="sub">Dihitung sepenuhnya di peramban melalui Web Crypto API. Berkas bukti sensitif tidak pernah meninggalkan perangkat pelapor.</p>
+              </article>
+              <article className="bento-card tinted">
+                <span className="layer-num">T1 · Standar Lampiran Publik</span>
+                <h3>Manifes JSON &amp; Laporan PDF</h3>
+                <p className="sub">Menyusun dokumen pra-forensik bernomor referensi lengkap beserta panduan verifikasi independen bagi petugas penerima laporan.</p>
+              </article>
+              <article className="bento-card">
+                <span className="layer-num">T2 · Verifikasi Independen</span>
+                <h3>Segel Waktu OpenTimestamps</h3>
+                <p className="sub">Hanya hash yang disegel ke jaringan Bitcoin. Keutuhan berkas tetap dapat dibuktikan bahkan tanpa server Amora AI.</p>
+              </article>
+            </div>
+          </div>
+        )}
+
+        {/* SLIDE 3: MODUL PERLINDUNGAN & 3 PERAN TERPADU */}
+        {active === 3 && (
+          <div className="container deck-centered">
+            <div className="sec-head deck-head-center">
+              <span className="kicker">Ruang Kerja Adaptif 3 Peran</span>
+              <h2>Fitur lengkap yang <em>menyesuaikan</em> peran Anda</h2>
+              <p>Pelapor, Pendamping Hukum/LBH, dan Penyidik Siber otomatis melihat menu navigasi yang paling relevan.</p>
+            </div>
+            <div className="bento-grid">
+              <article className="bento-card tinted bento-span-4">
                 <div>
-                  <h3>Verifikator 4 Lapisan Terbuka</h3>
-                  <p className="sub">Dapat digunakan siapa saja tanpa login untuk memeriksa hash SHA-256, tanda tangan ECDSA, status registri kunci, dan bukti .ots.</p>
+                  <span className="kicker">01 · Jalur Takedown</span>
+                  <h3>Pelacak penghapusan konten real-time</h3>
+                  <p className="sub">Menelusuri formulir NCII aktif &amp; kanal publik RI ke dalam checklist progres interaktif.</p>
+                </div>
+                <div className="mini-preview">
+                  <div className="mini-check done"><span>1. Kunci hash di Brankas</span><span>Selesai</span></div>
+                  <div className="mini-check"><span>2. Ajukan tiket Komdigi / SAPA 129</span><span>Siap</span></div>
                 </div>
               </article>
-              <article className="card feature-card">
-                <ClipboardList size={20} className="text-teal" aria-hidden="true" />
+
+              <article className="bento-card bento-span-4">
                 <div>
-                  <h3>Pelacakan Takedown &amp; Rujukan Resmi</h3>
-                  <p className="sub">Daftar periksa pelaporan terstruktur, pemisahan status pengguna vs konfirmasi lembaga, pencarian rujukan hukum resmi, serta AI Case Preparation Assistant opsional.</p>
+                  <span className="kicker">02 · Respon Darurat</span>
+                  <h3>Pendampingan saat diteror</h3>
+                  <p className="sub">Memetakan taktik pemerasan, rujukan pasal UU TPKS, dan 3 draf balasan pengulur waktu.</p>
+                </div>
+                <div className="mini-preview">
+                  <div className="mini-check"><strong>Rujukan Delik</strong><span className="tag">UU TPKS Ps. 14</span></div>
+                  <div className="mini-check"><span>Deteksi jalur darurat otomatis</span></div>
+                </div>
+              </article>
+
+              <article className="bento-card bento-span-4">
+                <div>
+                  <span className="kicker">03 · Audit &amp; Simulasi</span>
+                  <h3>Merkle root &amp; uji sidang</h3>
+                  <p className="sub">Audit kronologi tanpa mengirim isi berkas serta skor kesiapan pembuktian sidang.</p>
+                </div>
+                <div className="mini-term">
+                  <span>$ merkle_audit --no-pii</span><br />
+                  root: 9f4c8a...d21e [verified]<br />
+                  kesiapan: 84% · 1 tambalan
                 </div>
               </article>
             </div>
           </div>
-        </section>
+        )}
 
-        {/* 6. INFORMASI BANTUAN RESMI */}
-        <section className="landing-section alt">
-          <div className="landing-container">
-            <div className="emergency-banner">
-              <div className="emergency-banner-head">
-                <PhoneCall size={20} aria-hidden="true" />
-                <h2>Informasi Bantuan &amp; Layanan Resmi</h2>
-              </div>
-              <p>
-                Jika Anda sedang menghadapi ancaman langsung atau membutuhkan pendampingan segera, hubungi <strong>Polri 110</strong> atau <strong>SAPA 129 (KemenPPPA / UPTD PPA — WA 08111-129-129)</strong>.
-              </p>
-              <div className="btns" style={{ marginTop: '1rem' }}>
-                <Link to="/bantuan" className="btn-primary sm">
-                  Lihat Direktori Bantuan Resmi
-                </Link>
-                <a href={config.publicChannels.komdigi} target="_blank" rel="noopener noreferrer" className="btn-secondary sm">
-                  Aduan Konten Komdigi <ExternalLink size={14} aria-hidden="true" />
-                </a>
-              </div>
-            </div>
-          </div>
-        </section>
+        {/* SLIDE 4: FULL-BLEED SEAMLESS MASUK & DAFTAR AKUN */}
+        {active === 4 && (
+          <AuthPanel
+            initialMode={authMode}
+            embedded
+            onBackToTop={() => goTo(0, true)}
+          />
+        )}
+      </div>
 
-        {/* 7. FINAL CTA */}
-        <section className="landing-cta">
-          <div className="landing-container cta-center">
-            <h2>Mulai Amankan Bukti Digital Anda Hari Ini</h2>
-            <p className="sub">
-              Gunakan akun terdaftar untuk sinkronisasi metadata &amp; berbagi kasus, atau mulai langsung di Mode Tamu secara lokal.
-            </p>
-            <div className="btns" style={{ justifyContent: 'center', marginTop: '1.25rem' }}>
-              <Link to="/masuk" className="btn-primary lg">Mulai Amankan Bukti</Link>
-              <Link to="/verifikasi" className="btn-secondary lg">Coba Verifikasi Bukti</Link>
-            </div>
-          </div>
-        </section>
-      </main>
+      {/* Desktop Bottom Scroll / Next Cue */}
+      {active < total - 1 ? (
+        <button
+          type="button"
+          className="deck-scroll-cue"
+          onClick={() => goTo(active + 1)}
+          aria-label="SCROLL / LANJUT ke slide berikutnya"
+        >
+          <span>SCROLL / LANJUT</span>
+          <span className="deck-chevron" aria-hidden="true">⌄</span>
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="deck-back-top"
+          onClick={() => goTo(0, true)}
+          title="Kembali ke slide pertama"
+          aria-label="Kembali ke slide pertama"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 19V5" />
+            <path d="m5 12 7-7 7 7" />
+          </svg>
+        </button>
+      )}
 
-      <footer className="public-footer">
-        <div className="landing-container public-footer-inner">
-          <Logo />
-          <p className="sub">
-            Amora AI adalah platform dukungan independen untuk preservasi bukti digital pra-forensik, bukan pengganti aparat penegak hukum atau lembaga resmi.
-          </p>
+      {/* Desktop Right-Side Vertical Chapter Dot Navigator */}
+      <nav className="deck-dots" aria-label="Navigasi slide presentasi">
+        {SLIDES.map((s, idx) => (
+          <button
+            key={s.label}
+            type="button"
+            className={`deck-dot ${active === idx ? 'active' : ''}`}
+            onClick={() => goTo(idx)}
+            title={`${idx + 1}. ${s.label}`}
+            aria-label={`Buka slide ${idx + 1}: ${s.label}`}
+          />
+        ))}
+      </nav>
+
+      {/* Mobile-only Bottom Slide Controls */}
+      <nav className="deck-mobile-controls" aria-label="Navigasi slide Android">
+        <button
+          type="button"
+          className="deck-mobile-nav-btn"
+          disabled={active === 0}
+          onClick={() => goTo(active - 1)}
+        >
+          ← Sebelumnya
+        </button>
+        <div className="deck-mobile-dots" aria-hidden="false">
+          {SLIDES.map((s, idx) => (
+            <button
+              key={s.label}
+              type="button"
+              className={`deck-mobile-dot ${active === idx ? 'active' : ''}`}
+              onClick={() => goTo(idx)}
+              aria-label={`Buka slide ${idx + 1}: ${s.label}`}
+            />
+          ))}
         </div>
-      </footer>
+        {active < total - 1 ? (
+          <button
+            type="button"
+            className="deck-mobile-nav-btn primary"
+            onClick={() => goTo(active + 1)}
+          >
+            Lanjut →
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="deck-mobile-nav-btn primary"
+            onClick={() => goTo(0, true)}
+          >
+            ↑ Awal
+          </button>
+        )}
+      </nav>
     </div>
   )
 }

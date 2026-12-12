@@ -4,10 +4,9 @@ test.describe('Amora AI — E2E Functional & Security Suite', () => {
   test('TEST 12: Halaman publik /, /verifikasi, /bantuan, /masuk, /daftar dapat diakses tanpa login dan tanpa /transparansi', async ({ page }) => {
     await page.goto('/')
     await expect(
-      page.getByRole('heading', { name: /Amankan Bukti Digital\. Kendalikan Akses\. Perkuat Langkah Menuju Keadilan\./i })
+      page.getByRole('heading', { name: /Jembatan bukti digital yang utuh antara warga dan layanan hukum\./i })
     ).toBeVisible()
-    await expect(page.getByRole('link', { name: /Mulai Amankan Bukti/i }).first()).toBeVisible()
-    await expect(page.getByRole('link', { name: /Coba Verifikasi Bukti/i }).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: /Masuk Akun/i }).first()).toBeVisible()
 
     await page.goto('/verifikasi')
     await expect(page.getByRole('heading', { name: /Verifikator Bukti Digital/i })).toBeVisible()
@@ -21,7 +20,7 @@ test.describe('Amora AI — E2E Functional & Security Suite', () => {
 
     // Halaman daftar tidak mengekspos pilihan peran bebas
     await page.goto('/daftar')
-    await expect(page.getByRole('heading', { name: /Daftar Akun Baru/i })).toBeVisible()
+    await expect(page.getByRole('heading', { name: /Buat Akun Baru/i })).toBeVisible()
     await expect(page.locator('select')).toHaveCount(0)
   })
 
