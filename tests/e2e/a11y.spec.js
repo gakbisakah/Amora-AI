@@ -23,10 +23,10 @@ test.describe('TEST 13 — Responsive Layout (360px–1440px) & WCAG 2.2 AA Acce
         expect(overflow, `Overflow on ${route} at ${vp.name}`).toBeLessThanOrEqual(1)
       }
 
-      // Masuk Mode Tamu lalu cek rute aplikasi
+      // Masuk cepat via card akun Pelapor lalu cek rute aplikasi
       await page.goto('/masuk')
-      await page.getByRole('button', { name: /Masuk Mode Tamu/i }).click()
-      await expect(page.locator('.guest-banner')).toBeVisible()
+      await page.getByRole('button', { name: /Pelapor \/ Korban/i }).click()
+      await expect(page).toHaveURL(/\/app$/)
 
       for (const route of APP_ROUTES) {
         await page.goto(route)
@@ -50,8 +50,8 @@ test.describe('TEST 13 — Responsive Layout (360px–1440px) & WCAG 2.2 AA Acce
     }
 
     await page.goto('/masuk')
-    await page.getByRole('button', { name: /Masuk Mode Tamu/i }).click()
-    await expect(page.getByText(/MODE TAMU/i).first()).toBeVisible()
+    await page.getByRole('button', { name: /Pelapor \/ Korban/i }).click()
+    await expect(page).toHaveURL(/\/app$/)
 
     for (const route of APP_ROUTES) {
       await page.goto(route)

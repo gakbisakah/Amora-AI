@@ -41,8 +41,8 @@ test.describe('Amora AI — E2E Functional & Security Suite', () => {
     })
 
     await page.goto('/masuk')
-    await page.getByRole('button', { name: /Masuk Mode Tamu/i }).click()
-    await expect(page.getByText(/MODE TAMU/i).first()).toBeVisible()
+    await page.getByRole('button', { name: /Pelapor \/ Korban/i }).click()
+    await expect(page).toHaveURL(/\/app$/)
 
     // Brankas Bukti — Langkah 1 -> 2 -> 3
     await page.goto('/app/brankas')
@@ -99,9 +99,10 @@ test.describe('Amora AI — E2E Functional & Security Suite', () => {
   })
 
   test('TEST 7: Verifikator 4 Lapisan Publik membedakan berkas utuh (PASS) vs berkas dimodifikasi 1 byte (FAIL)', async ({ page }) => {
-    // Segel bukti dulu di Mode Tamu untuk mendapatkan Manifes JSON asli yang valid
+    // Segel bukti dulu dengan akun Pelapor untuk mendapatkan Manifes JSON asli yang valid
     await page.goto('/masuk')
-    await page.getByRole('button', { name: /Masuk Mode Tamu/i }).click()
+    await page.getByRole('button', { name: /Pelapor \/ Korban/i }).click()
+    await expect(page).toHaveURL(/\/app$/)
     await page.goto('/app/brankas')
 
     const originalContent = 'ISI_BUKTI_ASLI_UNTUK_VERIFIKATOR_4_LAPISAN'
@@ -149,8 +150,8 @@ test.describe('Amora AI — E2E Functional & Security Suite', () => {
     await page.goto('/app')
     await expect(page).toHaveURL(/\/masuk$/)
 
-    // 2. Masuk Mode Tamu (peran korban lokal)
-    await page.getByRole('button', { name: /Masuk Mode Tamu/i }).click()
+    // 2. Masuk cepat menggunakan card akun Pelapor / Korban dari database
+    await page.getByRole('button', { name: /Pelapor \/ Korban/i }).click()
     await expect(page).toHaveURL(/\/app$/)
 
     // 3. Rute tidak berwenang (/app/admin & /app/kasus-masuk) diblokir untuk peran korban

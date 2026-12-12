@@ -1,12 +1,40 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import '../landing-legacy.css'
+import config from '../../config.json'
 import { useAuth } from '../lib/auth.jsx'
 import { validatePassword } from '../lib/security.js'
 import Logo from '../components/Logo.jsx'
 
+const ROLE_QUICK_ACCOUNTS = [
+  {
+    role: 'korban',
+    name: 'Pelapor Demo',
+    email: 'korban@amora.id',
+    password: 'AmoraDemo!2026',
+  },
+  {
+    role: 'pendamping',
+    name: 'Uji Pendamping',
+    email: 'uji.amora.1796552414530@example.com',
+    password: 'AmoraDemo!2026',
+  },
+  {
+    role: 'penyidik',
+    name: 'Penyidik Siber Demo',
+    email: 'penyidik@amora.id',
+    password: 'AmoraDemo!2026',
+  },
+  {
+    role: 'admin',
+    name: 'Admin Lembaga Demo',
+    email: 'admin@amora.id',
+    password: 'AmoraDemo!2026',
+  },
+]
+
 export function AuthPanel({ initialMode = 'login', embedded = false, onBackToTop }) {
-  const { signIn, signUp, signInAsGuest } = useAuth()
+  const { signIn, signUp } = useAuth()
   const nav = useNavigate()
   const location = useLocation()
 
@@ -23,6 +51,7 @@ export function AuthPanel({ initialMode = 'login', embedded = false, onBackToTop
   const [notice, setNotice] = useState(initialMode === 'login' ? location.state?.notice || '' : '')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const [busyRole, setBusyRole] = useState(null)
 
   useEffect(() => {
     setMode(initialMode)
@@ -97,9 +126,20 @@ export function AuthPanel({ initialMode = 'login', embedded = false, onBackToTop
     }
   }
 
-  const enterGuestMode = () => {
-    signInAsGuest('Tamu Lokal')
-    nav('/app')
+  const loginWithRoleAccount = async (account) => {
+    setErr('')
+    setNotice('')
+    setBusy(true)
+    setBusyRole(account.role)
+    try {
+      await signIn(account.email, account.password)
+      nav('/app')
+    } catch (x) {
+      setErr(x.message || `Gagal masuk sebagai ${config.roles[account.role]?.label || account.role}.`)
+    } finally {
+      setBusy(false)
+      setBusyRole(null)
+    }
   }
 
   return (
@@ -252,14 +292,33 @@ export function AuthPanel({ initialMode = 'login', embedded = false, onBackToTop
           </form>
 
           <div className="auth-quick-wrap">
-            <span>Ingin langsung mengamankan bukti tanpa membuat akun?</span>
-            <button
-              type="button"
-              className="ghost auth-guest-btn"
-              onClick={enterGuestMode}
-            >
-              Masuk Mode Tamu (Lokal di Perangkat Ini)
-            </button>
+            <span>Masuk cepat dengan akun terverifikasi per peran:</span>
+            <div className="auth-role-cards" role="group" aria-label="Masuk cepat per peran">
+              {ROLE_QUICK_ACCOUNTS.map((acc) => {
+                const info = config.roles[acc.role]
+                const isLoading = busyRole === acc.role
+                return (
+                  <button
+                    key={acc.role}
+                    type="button"
+                    className={`auth-role-card role-${acc.role}`}
+                    disabled={busy}
+                    onClick={() => loginWithRoleAccount(acc)}
+                  >
+                    <div className="auth-role-card-top">
+                      <span className="auth-role-badge">{info?.badge || acc.role}</span>
+                      <span className="auth-role-arrow" aria-hidden="true">
+                        {isLoading ? '…' : '→'}
+                      </span>
+                    </div>
+                    <strong className="auth-role-title">{info?.label || acc.name}</strong>
+                    <span className="auth-role-email" title={acc.email}>
+                      {isLoading ? 'Memproses sesi…' : acc.email}
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
             <div className="auth-public-links">
               <Link to="/verifikasi">Verifikator Publik (Tanpa Login)</Link>
               <span>·</span>
