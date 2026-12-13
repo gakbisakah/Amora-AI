@@ -179,7 +179,7 @@ export default function AppLayout() {
       {/* Desktop Sidebar */}
       <aside className="app-sidebar" aria-label="Navigasi ruang kerja">
         <div className="sidebar-top">
-          <Logo collapsed={collapsed} />
+          {!collapsed && <Logo />}
           <button
             type="button"
             className="sidebar-collapse-btn"
