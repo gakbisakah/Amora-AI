@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { LockOpen, ShieldCheck, ShieldAlert, FileSearch, Trash2 } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { LockOpen, ShieldCheck, ShieldAlert, FileSearch, Trash2, Download, ArrowRight } from 'lucide-react'
 import { useAuth } from '../lib/auth.jsx'
 import {
   parseShareLink,
@@ -13,6 +13,7 @@ import { verifyCustodyChain } from '../lib/custody.js'
 export default function IncomingCases() {
   const { role } = useAuth()
   const location = useLocation()
+  const navigate = useNavigate()
   const [shareLinkInput, setShareLinkInput] = useState('')
   const [activeCase, setActiveCase] = useState(() => getActiveIncomingCase())
   const [custodyCheck, setCustodyCheck] = useState(null)
@@ -76,6 +77,34 @@ export default function IncomingCases() {
     setCustodyCheck(null)
     setMsg('Tampilan paket aktif dibersihkan dari sesi peramban ini.')
   }
+
+  const handleDownloadManifest = (ev) => {
+    if (!ev?.manifest) return
+    const blob = new Blob([JSON.stringify(ev.manifest, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${ev.name || 'bukti'}.manifest.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const handleSendToVerifier = (ev) => {
+    if (!ev?.manifest) return
+    navigate('/app/verifikator', {
+      state: {
+        preloadedManifest: ev.manifest,
+        preloadedFileName: ev.name || 'bukti',
+        preloadedOtsB64: ev.ots || null,
+      },
+    })
+  }
+
+  const timelineEntries = Array.isArray(activeCase?.custodyTimeline) && activeCase.custodyTimeline.length > 0
+    ? activeCase.custodyTimeline
+    : Array.isArray(activeCase?.custodyLog)
+      ? activeCase.custodyLog
+      : []
 
   return (
     <>
@@ -155,7 +184,35 @@ export default function IncomingCases() {
           {custodyCheck && (
             <div className={`card verify-card ${custodyCheck.valid ? 'good' : 'bad'}`} style={{ marginTop: '1rem' }}>
               <strong>Verifikasi Chain of Custody: {custodyCheck.valid ? 'UTUH' : 'TERPUTUS'}</strong>
-              <p style={{ margin: '0.25rem 0 0' }}>{custodyCheck.reason}</p>
+              <p style={{ margin: '0.25rem 0 0' }}>
+                {timelineEntries.length > 0
+                  ? `${timelineEntries.length} aktivitas tercatat dalam paket ini (segel → berbagi → buka).`
+                  : custodyCheck.reason}
+              </p>
+              {timelineEntries.length > 0 && (
+                <div className="tbl-wrap" style={{ marginTop: '0.75rem' }}>
+                  <table className="tbl">
+                    <thead>
+                      <tr>
+                        <th>Waktu</th>
+                        <th>Aktivitas</th>
+                        <th>Peran</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {timelineEntries.map((item, idx) => (
+                        <tr key={item.id || `${item.action}-${idx}`}>
+                          <td data-label="Waktu">
+                            {item.created_at ? new Date(item.created_at).toLocaleString('id-ID') : '-'}
+                          </td>
+                          <td data-label="Aktivitas"><code>{item.action}</code></td>
+                          <td data-label="Peran">{item.actor_role || '-'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           )}
 
@@ -169,6 +226,7 @@ export default function IncomingCases() {
                     <th>SHA-256</th>
                     <th>Sidik Jari Kunci</th>
                     <th>Waktu Segel</th>
+                    <th>Aksi Verifikasi</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -180,6 +238,28 @@ export default function IncomingCases() {
                         <code>{e.signer_fingerprint ? `${e.signer_fingerprint.slice(0, 14)}…` : '-'}</code>
                       </td>
                       <td data-label="Waktu Segel">{new Date(e.captured_at).toLocaleString('id-ID')}</td>
+                      <td data-label="Aksi Verifikasi">
+                        {e.manifest ? (
+                          <div className="btns compact">
+                            <button
+                              type="button"
+                              className="btn-primary sm"
+                              onClick={() => handleSendToVerifier(e)}
+                            >
+                              Bawa ke Verifikator <ArrowRight size={14} aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-secondary sm"
+                              onClick={() => handleDownloadManifest(e)}
+                            >
+                              <Download size={14} aria-hidden="true" /> JSON
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="sub">Manifes tidak tersedia</span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>

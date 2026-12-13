@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { CheckCircle2, XCircle, Clock, HelpCircle, ShieldAlert } from 'lucide-react'
 import Dropzone from '../components/Dropzone.jsx'
 import PublicLayout from '../components/PublicLayout.jsx'
-import { sha256File, verifySignature, verifyManifestSignerFingerprint } from '../lib/crypto.js'
+import { sha256File, verifySignature, verifyManifestSignerFingerprint, fromB64 } from '../lib/crypto.js'
 import { lookupRegisteredKey } from '../lib/keystore.js'
 import { verifyOtsProof } from '../lib/ots.js'
 import { supabase } from '../lib/supabase.js'
@@ -37,12 +38,42 @@ function StatusBadge({ status }) {
 }
 
 export default function Verifier({ isPublic = false }) {
+  const location = useLocation()
   const [file, setFile] = useState(null)
-  const [manifest, setManifest] = useState(null)
-  const [proofFile, setProofFile] = useState(null)
-  const [proofBytes, setProofBytes] = useState(null)
+  const [manifest, setManifest] = useState(() => location.state?.preloadedManifest || null)
+  const [proofFile, setProofFile] = useState(() =>
+    location.state?.preloadedOtsB64 ? { name: `${location.state?.preloadedFileName || 'bukti'}.ots` } : null
+  )
+  const [proofBytes, setProofBytes] = useState(() => {
+    if (!location.state?.preloadedOtsB64) return null
+    try {
+      return fromB64(location.state.preloadedOtsB64)
+    } catch {
+      return null
+    }
+  })
+  const [preloadNotice, setPreloadNotice] = useState(() =>
+    location.state?.preloadedManifest
+      ? `Manifes JSON untuk "${location.state?.preloadedFileName || 'bukti'}" sudah dimuat otomatis dari Kasus Masuk. Tinggal masukkan Berkas Bukti Asli pada Input 01.`
+      : ''
+  )
   const [err, setErr] = useState('')
   const [res, setRes] = useState(null)
+
+  useEffect(() => {
+    if (location.state?.preloadedManifest) {
+      setManifest(location.state.preloadedManifest)
+      setPreloadNotice(
+        `Manifes JSON untuk "${location.state?.preloadedFileName || 'bukti'}" sudah dimuat otomatis dari Kasus Masuk. Tinggal masukkan Berkas Bukti Asli pada Input 01.`
+      )
+      if (location.state?.preloadedOtsB64) {
+        try {
+          setProofFile({ name: `${location.state?.preloadedFileName || 'bukti'}.ots` })
+          setProofBytes(fromB64(location.state.preloadedOtsB64))
+        } catch {}
+      }
+    }
+  }, [location.state])
 
   const run = async (f, m, pFile, pBytes) => {
     if (!f || !m) return
@@ -167,6 +198,7 @@ export default function Verifier({ isPublic = false }) {
       </div>
 
       {err && <p className="err" role="alert">{err}</p>}
+      {preloadNotice && <p className="ok" role="status">{preloadNotice}</p>}
 
       <div className="grid3">
         <div className="card step-card">

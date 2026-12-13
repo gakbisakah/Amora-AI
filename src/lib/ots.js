@@ -198,6 +198,144 @@ export function verifyOtsProof(otsInput, expectedSha256Hex) {
   }
 }
 
+async function applyOtsOp(tag, currentDigest, argBytes) {
+  if (tag === 0xf0) {
+    const combined = new Uint8Array(currentDigest.length + argBytes.length)
+    combined.set(currentDigest, 0)
+    combined.set(argBytes, currentDigest.length)
+    return combined
+  }
+  if (tag === 0xf1) {
+    const combined = new Uint8Array(argBytes.length + currentDigest.length)
+    combined.set(argBytes, 0)
+    combined.set(currentDigest, argBytes.length)
+    return combined
+  }
+  if (tag === 0x08) {
+    return new Uint8Array(await crypto.subtle.digest('SHA-256', currentDigest))
+  }
+  return null
+}
+
+async function findPendingBranches(bytes, state, currentDigest, branches, depth = 0) {
+  if (depth > 64 || state.offset >= bytes.length || !currentDigest) return
+  let msg = currentDigest
+  while (state.offset < bytes.length) {
+    const opOffset = state.offset
+    const tag = bytes[state.offset++]
+    if (tag === 0xff) {
+      await findPendingBranches(bytes, state, msg, branches, depth + 1)
+      continue
+    }
+    if (tag === 0x00) {
+      if (state.offset + 8 > bytes.length) return
+      const attTag = toHex(bytes.subarray(state.offset, state.offset + 8))
+      state.offset += 8
+      const payload = readVarBytes(bytes, state)
+      const endOffset = state.offset
+      if (attTag === PENDING_ATTESTATION_TAG) {
+        const pState = { offset: 0 }
+        const uri = new TextDecoder().decode(readVarBytes(payload, pState))
+        branches.push({
+          uri: uri.replace(/\/+$/, ''),
+          commitmentHex: toHex(msg),
+          attStartOffset: opOffset,
+          attEndOffset: endOffset,
+        })
+      }
+      return
+    }
+    if (tag === 0xf0 || tag === 0xf1) {
+      const arg = readVarBytes(bytes, state)
+      msg = await applyOtsOp(tag, msg, arg)
+      if (!msg) return
+      continue
+    }
+    if (tag === 0x08) {
+      msg = await applyOtsOp(tag, msg, null)
+      if (!msg) return
+      continue
+    }
+    return
+  }
+}
+
+/**
+ * Cek & tingkatkan (upgrade) berkas .ots yang berstatus PENDING ke server kalender OpenTimestamps.
+ * Hanya mengirim commitment hash (bukan berkas asli).
+ */
+export async function upgradeOtsProof(otsInput, expectedSha256Hex) {
+  const bytes =
+    otsInput instanceof Uint8Array
+      ? otsInput
+      : typeof otsInput === 'string'
+        ? fromB64(otsInput)
+        : new Uint8Array(otsInput)
+
+  const current = verifyOtsProof(bytes, expectedSha256Hex)
+  if (current.status === 'confirmed') {
+    return {
+      status: 'confirmed',
+      blockHeight: current.blockHeight,
+      upgradedBytes: bytes,
+      summary: current.summary,
+    }
+  }
+  if (current.status !== 'pending') {
+    return {
+      status: 'invalid',
+      reason: current.reason || 'Berkas .ots tidak valid untuk diperbarui.',
+    }
+  }
+
+  const state = { offset: OTS_MAGIC.length }
+  readVarUint(bytes, state) // version
+  state.offset += 1 // hashOp 0x08
+  const rootDigest = bytes.subarray(state.offset, state.offset + 32)
+  state.offset += 32
+
+  const branches = []
+  await findPendingBranches(bytes, state, rootDigest, branches)
+
+  for (const br of branches) {
+    try {
+      const url = `${br.uri}/timestamp/${br.commitmentHex}`
+      const res = await fetch(url, {
+        method: 'GET',
+        headers: { Accept: 'application/vnd.opentimestamps.v1' },
+      })
+      if (!res.ok) continue
+      const upgradedTail = new Uint8Array(await res.arrayBuffer())
+      if (!upgradedTail.length) continue
+
+      const merged = new Uint8Array(
+        br.attStartOffset + upgradedTail.length + (bytes.length - br.attEndOffset)
+      )
+      merged.set(bytes.subarray(0, br.attStartOffset), 0)
+      merged.set(upgradedTail, br.attStartOffset)
+      merged.set(bytes.subarray(br.attEndOffset), br.attStartOffset + upgradedTail.length)
+
+      const verified = verifyOtsProof(merged, expectedSha256Hex)
+      if (verified.status === 'confirmed') {
+        return {
+          status: 'confirmed',
+          blockHeight: verified.blockHeight,
+          upgradedBytes: merged,
+          summary: verified.summary,
+        }
+      }
+    } catch {
+      // Coba cabang kalender berikutnya
+    }
+  }
+
+  return {
+    status: 'pending',
+    blockHeight: null,
+    summary: 'Blok Bitcoin belum terkonfirmasi di server kalender OpenTimestamps. Coba cek kembali dalam 1–2 jam.',
+  }
+}
+
 /**
  * Bangun berkas contoh .ots yang terkonfirmasi blok Bitcoin #N (untuk keperluan unit test verifikator).
  */

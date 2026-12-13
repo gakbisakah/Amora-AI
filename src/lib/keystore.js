@@ -196,12 +196,13 @@ export async function rotateSigningKey(supabaseClient = null, userId = null) {
         source: 'local',
       })
       if (supabaseClient && userId) {
-        await supabaseClient
-          .from(config.supabase.tables.userKeys)
-          .update({ status: 'rotated', revoked_at: now })
-          .eq('user_id', userId)
-          .eq('fingerprint', rec.fingerprint)
-          .catch(() => {})
+        try {
+          await supabaseClient
+            .from(config.supabase.tables.userKeys)
+            .update({ status: 'rotated', revoked_at: now })
+            .eq('user_id', userId)
+            .eq('fingerprint', rec.fingerprint)
+        } catch {}
       }
     }
   }

@@ -234,7 +234,7 @@ create table if not exists public.case_packages (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references auth.users(id) on delete cascade,
   title_hint text not null default 'Paket Terenkripsi E2EE',
-  recipient_role text not null check (recipient_role in ('pendamping', 'penyidik')),
+  recipient_role text not null check (recipient_role in ('pendamping', 'penyidik', 'all')),
   ciphertext_b64 text not null,
   iv_b64 text not null,
   alg text not null default 'AES-256-GCM',
@@ -278,7 +278,12 @@ begin
     raise exception 'Paket kasus tidak ditemukan.';
   end if;
 
-  if v_pkg.owner_id <> v_uid and v_role <> v_pkg.recipient_role and v_role <> 'admin' then
+  if v_pkg.owner_id <> v_uid
+     and v_role <> 'admin'
+     and not (
+       (v_pkg.recipient_role = 'all' and v_role in ('pendamping', 'penyidik'))
+       or v_role = v_pkg.recipient_role
+     ) then
     raise exception 'Peran Anda tidak berwenang membuka paket ini.';
   end if;
   if v_pkg.revoked_at is not null then

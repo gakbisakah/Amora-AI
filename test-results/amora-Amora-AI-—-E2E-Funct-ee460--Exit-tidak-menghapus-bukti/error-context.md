@@ -12,96 +12,71 @@
 # Error details
 
 ```
-Test timeout of 30000ms exceeded.
-```
+Error: expect(page).toHaveURL(expected) failed
 
-```
-Error: locator.fill: Test timeout of 30000ms exceeded.
+Expected pattern: /\/app$/
+Received string:  "http://127.0.0.1:4173/masuk"
+Timeout: 5000ms
+
 Call log:
-  - waiting for getByPlaceholder(/Dokumentasi Ancaman/i)
+  - Expect "toHaveURL" with timeout 5000ms
+    13 × locator resolved to <html lang="id">…</html>
+       - unexpected value "http://127.0.0.1:4173/masuk"
 
 ```
-
-# Page snapshot
 
 ```yaml
-- generic [ref=f2e3]:
-  - link "Langsung ke konten utama" [ref=f2e4] [cursor=pointer]:
-    - /url: "#main-content"
-  - complementary "Navigasi ruang kerja" [ref=f2e5]:
-    - generic [ref=f2e6]:
-      - generic [ref=f2e12]:
-        - generic [ref=f2e13]: Amora
-        - generic [ref=f2e14]: AI
-      - button "Ciutkan sidebar" [ref=f2e15] [cursor=pointer]
-    - navigation "Menu utama" [ref=f2e19]:
-      - generic [ref=f2e20]:
-        - generic [ref=f2e21]: GENERAL
-        - link "Ringkasan" [ref=f2e22] [cursor=pointer]:
-          - /url: /app
-      - generic [ref=f2e29]:
-        - generic [ref=f2e30]: BUKTI DIGITAL
-        - link "Brankas Bukti" [ref=f2e31] [cursor=pointer]:
-          - /url: /app/brankas
-        - link "Kasus Saya" [ref=f2e37] [cursor=pointer]:
-          - /url: /app/kasus-saya
-        - link "Verifikator" [ref=f2e45] [cursor=pointer]:
-          - /url: /app/verifikator
-      - generic [ref=f2e52]:
-        - generic [ref=f2e53]: PENANGANAN
-        - link "Takedown & Pelaporan" [ref=f2e54] [cursor=pointer]:
-          - /url: /app/takedown
-        - link "Rujukan Hukum" [ref=f2e59] [cursor=pointer]:
-          - /url: /app/hukum
-        - link "Bantuan Darurat" [ref=f2e63] [cursor=pointer]:
-          - /url: /app/bantuan
-    - generic [ref=f2e72]:
-      - generic [ref=f2e73]:
-        - generic [ref=f2e74]: PRIVASI & KEAMANAN
-        - link "Keamanan" [ref=f2e75] [cursor=pointer]:
-          - /url: /app/keamanan
-        - link "Privasi" [ref=f2e80] [cursor=pointer]:
-          - /url: /app/privasi
-      - generic [ref=f2e84]:
-        - generic [ref=f2e85]:
-          - strong [ref=f2e86]: Pelapor Demo
-          - generic [ref=f2e87]: Korban
-        - button "Keluar akun" [ref=f2e89] [cursor=pointer]:
-          - generic [ref=f2e93]: Keluar
-  - generic [ref=f2e94]:
-    - banner [ref=f2e95]:
-      - generic [ref=f2e97]:
-        - generic [ref=f2e98]: BUKTI DIGITAL
-        - generic [aria-hidden] [ref=f2e99]: /
-        - generic [ref=f2e100]: Kasus Saya
-      - generic [ref=f2e101]: Pelapor / Korban
-    - main [ref=f2e103]:
-      - generic [ref=f2e104]:
-        - generic [ref=f2e106]:
-          - generic [ref=f2e107]: Berbagi Kasus Terenkripsi (AES-256-GCM)
-          - heading "Kasus Saya & Berbagi E2EE" [level=1] [ref=f2e108]
-          - paragraph [ref=f2e109]: Susun paket metadata bukti terenkripsi untuk Pendamping Hukum atau Penyidik Siber. Enkripsi dilakukan di peramban Anda; kunci dekripsi hanya berada pada fragmen tautan (#k=...).
-        - generic [ref=f2e110]:
-          - generic [ref=f2e111]:
-            - generic [ref=f2e112]:
-              - generic [ref=f2e113]: Formulir Terpandu
-              - heading "Buat Paket Kasus Terenkripsi" [level=2] [ref=f2e114]
-            - generic [ref=f2e115]: AES-256-GCM
-          - generic [ref=f2e119]:
-            - text: Belum ada bukti tersegel di Brankas.
-            - link "Amankan bukti terlebih dahulu →" [ref=f2e120] [cursor=pointer]:
-              - /url: /app/brankas
-        - generic [ref=f2e121]:
-          - heading "Paket yang Dibagikan (0)" [level=2] [ref=f2e122]
-          - generic [ref=f2e123]: Belum ada paket kasus yang dibagikan.
-        - generic [ref=f2e124]:
-          - generic [ref=f2e125]:
-            - heading "Chain of Custody (0 aktivitas)" [level=2] [ref=f2e126]
-            - generic [ref=f2e127]: Append-Only Server (PostgreSQL)
-          - generic [ref=f2e128]:
-            - strong [ref=f2e129]: Rantai Custody Utuh
-            - paragraph [ref=f2e130]: Belum ada entri rantai custody.
-        - generic [ref=f2e131]: Amora AI adalah alat preservasi bukti pra-forensik untuk membuktikan integritas dan waktu keberadaan berkas, bukan pengganti pemeriksaan laboratorium forensik digital resmi Polri.
+- complementary:
+  - text: Amora AI
+  - heading "Amankan Bukti Digital. Tetap Utuh di Perangkat Anda." [level=2]
+  - paragraph: Sidik jari SHA-256, tanda tangan ECDSA non-extractable, enkripsi E2EE, dan laporan pra-forensik diproses 100% lokal tanpa mengunggah berkas asli.
+  - text: 100% Lokal • Tanpa Unggah Berkas •
+  - link "Verifikasi Publik →":
+    - /url: /verifikasi
+- main:
+  - link "Kembali ke beranda":
+    - /url: /
+  - text: SESI MASUK AKUN
+  - heading "Masuk ke Amora AI" [level=1]
+  - paragraph: Masukkan email dan kata sandi Anda. Sandi salah akan ditolak demi keamanan data.
+  - tablist "Pilih mode autentikasi":
+    - tab "Masuk" [selected]
+    - tab "Daftar Akun Baru"
+  - text: Alamat Email
+  - textbox "Alamat Email":
+    - /placeholder: nama@email.com
+  - text: Kata Sandi
+  - textbox "Kata Sandi Lihat kata sandi":
+    - /placeholder: Masukkan kata sandi
+  - button "Lihat kata sandi": Lihat
+  - button "Memproses…" [disabled]
+  - text: "Masuk cepat dengan akun terverifikasi per peran:"
+  - group "Masuk cepat per peran":
+    - button "Korban Pelapor / Korban Memproses sesi…" [disabled]:
+      - text: Korban
+      - strong: Pelapor / Korban
+      - text: Memproses sesi…
+    - button "Pendamping Pendamping Hukum / LBH uji.amora.1796552414530@example.com" [disabled]:
+      - text: Pendamping
+      - strong: Pendamping Hukum / LBH
+      - text: uji.amora.1796552414530@example.com
+    - button "Penyidik Petugas / Penyidik Siber penyidik@amora.id" [disabled]:
+      - text: Penyidik
+      - strong: Petugas / Penyidik Siber
+      - text: penyidik@amora.id
+    - button "Admin Administrator Lembaga admin@amora.id" [disabled]:
+      - text: Admin
+      - strong: Administrator Lembaga
+      - text: admin@amora.id
+  - link "Verifikator Publik (Tanpa Login)":
+    - /url: /verifikasi
+  - text: ·
+  - link "Bantuan Darurat":
+    - /url: /bantuan
+- status:
+  - text: AUTENTIKASI AMORA AI
+  - strong: Membuka Ruang Kerja…
+  - paragraph: Memverifikasi kredensial dan menyelaraskan peran keamanan Anda.
 ```
 
 # Test source
@@ -151,7 +126,8 @@ Call log:
   42  | 
   43  |     await page.goto('/masuk')
   44  |     await page.getByRole('button', { name: /Pelapor \/ Korban/i }).click()
-  45  |     await expect(page).toHaveURL(/\/app$/)
+> 45  |     await expect(page).toHaveURL(/\/app$/)
+      |                        ^ Error: expect(page).toHaveURL(expected) failed
   46  | 
   47  |     // Brankas Bukti — Langkah 1 -> 2 -> 3
   48  |     await page.goto('/app/brankas')
@@ -166,14 +142,13 @@ Call log:
   57  |       buffer: Buffer.from(SECRET_SENTINEL, 'utf8'),
   58  |     })
   59  | 
-  60  |     await expect(page.getByText('bukti-rahasia.txt').first()).toBeVisible()
+  60  |     await expect(page.locator('td', { hasText: 'bukti-rahasia.txt' }).first()).toBeVisible({ timeout: 10000 })
   61  |     expect(leakedRequests).toHaveLength(0)
   62  |     expect(storageUploads).toHaveLength(0)
   63  | 
   64  |     // Kasus Saya & Berbagi E2EE (6 langkah) + AI Case Preparation Assistant
   65  |     await page.goto('/app/kasus-saya')
-> 66  |     await page.getByPlaceholder(/Dokumentasi Ancaman/i).fill('Kasus Uji E2E')
-      |                                                         ^ Error: locator.fill: Test timeout of 30000ms exceeded.
+  66  |     await page.getByPlaceholder(/Dokumentasi Ancaman/i).fill('Kasus Uji E2E')
   67  |     await page.getByPlaceholder(/Tuliskan urutan kejadian/i).fill('Pelaku menghubungi saya di budi@example.com nomor 081234567890.')
   68  |     await page.locator('input[type="checkbox"]').first().check()
   69  |     await page.locator('input[type="checkbox"]').last().check()
@@ -203,9 +178,9 @@ Call log:
   93  |     await page.getByRole('button', { name: 'Batal' }).click()
   94  |     await expect(page.getByRole('dialog')).toHaveCount(0)
   95  | 
-  96  |     // Verifikasi bukti masih utuh di localStorage
-  97  |     const evidenceBeforeExit = await page.evaluate(() => localStorage.getItem('amora_ai_evidence'))
-  98  |     expect(evidenceBeforeExit).toContain('bukti-rahasia.txt')
+  96  |     // Verifikasi bukti masih utuh di Brankas (tersimpan di akun)
+  97  |     await page.goto('/app/brankas')
+  98  |     await expect(page.locator('td', { hasText: 'bukti-rahasia.txt' }).first()).toBeVisible({ timeout: 10000 })
   99  |   })
   100 | 
   101 |   test('TEST 7: Verifikator 4 Lapisan Publik membedakan berkas utuh (PASS) vs berkas dimodifikasi 1 byte (FAIL)', async ({ page }) => {
@@ -223,55 +198,34 @@ Call log:
   113 |     })
   114 |     await expect(page.getByText('bukti-verifikasi.txt').first()).toBeVisible()
   115 | 
-  116 |     const manifestJson = await page.evaluate(() => {
-  117 |       const list = JSON.parse(localStorage.getItem('amora_ai_evidence') || '[]')
-  118 |       return JSON.stringify(list[0].manifest)
-  119 |     })
-  120 | 
-  121 |     // Buka Verifikator publik tanpa login
-  122 |     await page.goto('/verifikasi')
-  123 |     const inputs = page.locator('input[type="file"]')
-  124 |     await inputs.nth(0).setInputFiles({
-  125 |       name: 'bukti-verifikasi.txt',
-  126 |       mimeType: 'text/plain',
-  127 |       buffer: Buffer.from(originalContent, 'utf8'),
-  128 |     })
-  129 |     await inputs.nth(1).setInputFiles({
-  130 |       name: 'bukti-verifikasi.txt.manifest.json',
-  131 |       mimeType: 'application/json',
-  132 |       buffer: Buffer.from(manifestJson, 'utf8'),
-  133 |     })
-  134 | 
-  135 |     await expect(page.getByText(/INTEGRITAS WAJIB TERVERIFIKASI/i)).toBeVisible()
-  136 |     await expect(page.getByText('Bukti Waktu Tidak Disertakan')).toBeVisible()
-  137 | 
-  138 |     // Modifikasi 1 byte pada berkas asli -> WAJIB FAIL dan tidak pernah menampilkan VALID
-  139 |     await inputs.nth(0).setInputFiles({
-  140 |       name: 'bukti-verifikasi.txt',
-  141 |       mimeType: 'text/plain',
-  142 |       buffer: Buffer.from(`${originalContent}!`, 'utf8'),
-  143 |     })
-  144 |     await expect(page.getByText(/VERIFIKASI GAGAL/i)).toBeVisible()
-  145 |     await expect(page.getByText('Hash Berkas Tidak Cocok')).toBeVisible()
-  146 |   })
-  147 | 
-  148 |   test('TEST 5, 10, 11 & 12: Route guard RBAC, AI Case Prep SIMULASI, consent_log, mobile drawer & logout aman', async ({ page }) => {
-  149 |     // 1. Pengunjung belum login diarahkan dari /app ke /masuk
-  150 |     await page.goto('/app')
-  151 |     await expect(page).toHaveURL(/\/masuk$/)
-  152 | 
-  153 |     // 2. Masuk cepat menggunakan card akun Pelapor / Korban dari database
-  154 |     await page.getByRole('button', { name: /Pelapor \/ Korban/i }).click()
-  155 |     await expect(page).toHaveURL(/\/app$/)
-  156 | 
-  157 |     // 3. Rute tidak berwenang (/app/admin & /app/kasus-masuk) diblokir untuk peran korban
-  158 |     await page.goto('/app/admin')
-  159 |     await expect(page).toHaveURL(/\/app$/)
-  160 |     await page.goto('/app/kasus-masuk')
-  161 |     await expect(page).toHaveURL(/\/app$/)
-  162 | 
-  163 |     // 4. AI Case Preparation Assistant menampilkan label SIMULASI & menyamarkan PII saat server AI tidak aktif
-  164 |     await page.goto('/app/brankas')
-  165 |     await page.locator('input[type="file"]').first().setInputFiles({
-  166 |       name: 'bukti-ai-test.txt',
+  116 |     // Unduh manifes JSON asli langsung dari tombol JSON di Brankas Bukti
+  117 |     const [download] = await Promise.all([
+  118 |       page.waitForEvent('download'),
+  119 |       page.locator('tr', { hasText: 'bukti-verifikasi.txt' }).first().getByRole('button', { name: 'JSON' }).click(),
+  120 |     ])
+  121 |     const downloadPath = await download.path()
+  122 |     const fs = await import('node:fs')
+  123 |     const manifestJson = fs.readFileSync(downloadPath, 'utf8')
+  124 | 
+  125 |     // Buka Verifikator publik tanpa login
+  126 |     await page.goto('/verifikasi')
+  127 |     const inputs = page.locator('input[type="file"]')
+  128 |     await inputs.nth(0).setInputFiles({
+  129 |       name: 'bukti-verifikasi.txt',
+  130 |       mimeType: 'text/plain',
+  131 |       buffer: Buffer.from(originalContent, 'utf8'),
+  132 |     })
+  133 |     await inputs.nth(1).setInputFiles({
+  134 |       name: 'bukti-verifikasi.txt.manifest.json',
+  135 |       mimeType: 'application/json',
+  136 |       buffer: Buffer.from(manifestJson, 'utf8'),
+  137 |     })
+  138 | 
+  139 |     await expect(page.getByText(/INTEGRITAS WAJIB TERVERIFIKASI/i)).toBeVisible()
+  140 |     await expect(page.getByText('Bukti Waktu Tidak Disertakan')).toBeVisible()
+  141 | 
+  142 |     // Modifikasi 1 byte pada berkas asli -> WAJIB FAIL dan tidak pernah menampilkan VALID
+  143 |     await inputs.nth(0).setInputFiles({
+  144 |       name: 'bukti-verifikasi.txt',
+  145 |       mimeType: 'text/plain',
 ```

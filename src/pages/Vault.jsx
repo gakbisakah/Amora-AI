@@ -10,13 +10,14 @@ import {
   KeyRound,
   AlertTriangle,
   Lock,
+  RefreshCw,
 } from 'lucide-react'
 import Dropzone from '../components/Dropzone.jsx'
 import { sha256File, signEvidence, buildManifest, download, toB64 } from '../lib/crypto.js'
 import { getOrCreateSigningKey, rotateSigningKey, listLocalSigningKeys } from '../lib/keystore.js'
 import { addEvidence, listEvidence, patchEvidence, removeEvidence } from '../lib/store.js'
 import { buildReport } from '../lib/pdf.js'
-import { stampHash, verifyOtsProof } from '../lib/ots.js'
+import { stampHash, verifyOtsProof, upgradeOtsProof } from '../lib/ots.js'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../lib/auth.jsx'
 import { appendCustodyEvent } from '../lib/custody.js'
@@ -167,6 +168,40 @@ export default function Vault() {
       await load()
     } catch (x) {
       setErr(x.message || 'Gagal menghubungi server calendar OpenTimestamps.')
+    } finally {
+      setBusy('')
+    }
+  }
+
+  const checkOtsUpgrade = async (e) => {
+    if (!e.ots) return
+    setErr('')
+    setMsg('')
+    setBusy(`Memeriksa konfirmasi blok Bitcoin untuk ${e.name}…`)
+    try {
+      const upgraded = await upgradeOtsProof(e.ots, e.sha256)
+      if (upgraded.status === 'confirmed' && upgraded.upgradedBytes) {
+        const otsB64 = toB64(upgraded.upgradedBytes)
+        await patchEvidence(e.id, { ots: otsB64 })
+        download(upgraded.upgradedBytes, `${e.name}.ots`, 'application/octet-stream')
+        await appendCustodyEvent({
+          caseRef: e.id,
+          action: 'OTS_CONFIRMED',
+          actorRole: 'korban',
+          metadata: { sha256: e.sha256, block_height: upgraded.blockHeight },
+        }).catch(() => {})
+        if (lastSealed?.id === e.id) {
+          setLastSealed({ ...lastSealed, ots: otsB64 })
+        }
+        setMsg(`Bukti waktu .ots berhasil ditingkatkan: ${upgraded.summary}. File .ots terbaru telah diunduh.`)
+        await load()
+      } else if (upgraded.status === 'pending') {
+        setMsg(upgraded.summary)
+      } else {
+        setErr(upgraded.reason || 'Berkas .ots tidak valid.')
+      }
+    } catch (x) {
+      setErr(x.message || 'Gagal memeriksa konfirmasi blok Bitcoin.')
     } finally {
       setBusy('')
     }
@@ -427,7 +462,20 @@ export default function Vault() {
                         </div>
                       </td>
                       <td data-label="OpenTimestamps">
-                        <span className={`status-pill ${otsState.tone}`}>{otsState.label}</span>
+                        <div className="btns compact" style={{ alignItems: 'center' }}>
+                          <span className={`status-pill ${otsState.tone}`}>{otsState.label}</span>
+                          {otsState.code === 'PENDING' && (
+                            <button
+                              type="button"
+                              className="btn-ghost sm"
+                              onClick={() => checkOtsUpgrade(e)}
+                              disabled={Boolean(busy)}
+                              title="Cek apakah blok Bitcoin sudah terkonfirmasi untuk meningkatkan berkas .ots"
+                            >
+                              <RefreshCw size={13} aria-hidden="true" /> Cek Konfirmasi
+                            </button>
+                          )}
+                        </div>
                       </td>
                       <td data-label="Waktu Segel">{new Date(e.captured_at).toLocaleString('id-ID')}</td>
                       <td data-label="Aksi">

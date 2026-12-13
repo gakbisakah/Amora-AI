@@ -45,15 +45,41 @@ export async function createSharedCasePackage({
   if (!evidenceItems.length) {
     throw new Error('Pilih minimal satu metadata bukti dari Brankas untuk dibagikan.')
   }
-  if (!['pendamping', 'penyidik'].includes(recipientRole)) {
-    throw new Error('Peran penerima harus Pendamping Hukum atau Penyidik Siber.')
+  if (!['pendamping', 'penyidik', 'all'].includes(recipientRole)) {
+    throw new Error('Peran penerima harus Pendamping Hukum, Penyidik Siber, atau keduanya.')
   }
 
   const caseId = crypto.randomUUID()
+  const nowIso = new Date().toISOString()
   const custodyEntries = await listCustodyEvents()
-  const relevantCustody = custodyEntries.filter((c) =>
-    evidenceItems.some((e) => e.id === c.case_ref)
+  const relevantCustody = custodyEntries.filter(
+    (c) =>
+      evidenceItems.some(
+        (e) => e.id === c.case_ref || (e.sha256 && c.metadata?.sha256 === e.sha256)
+      )
   )
+
+  const sharedCustodySnapshot = [
+    ...relevantCustody,
+    ...(relevantCustody.length === 0
+      ? evidenceItems.map((e) => ({
+          id: `seal-${e.id || e.sha256?.slice(0, 12)}`,
+          case_ref: e.id || caseId,
+          action: 'EVIDENCE_SEALED',
+          actor_role: 'korban',
+          metadata: { name: e.name, sha256: e.sha256 },
+          created_at: e.captured_at || nowIso,
+        }))
+      : []),
+    {
+      id: `share-${caseId}`,
+      case_ref: caseId,
+      action: 'PACKAGE_SHARED_E2EE',
+      actor_role: 'korban',
+      metadata: { recipient_role: recipientRole, evidence_count: evidenceItems.length },
+      created_at: nowIso,
+    },
+  ]
 
   // Payload E2EE: HANYA metadata, hash, manifes, tanda tangan, & rantai custody — TIDAK PERNAH berkas asli.
   const payloadObj = {
@@ -61,9 +87,10 @@ export async function createSharedCasePackage({
     caseId,
     title: String(title || 'Paket Kasus KBGO').trim(),
     summary: String(summary || '').trim(),
+    recipientRole,
     originalFileHandoverNote:
       'Paket terenkripsi ini hanya memuat metadata, hash SHA-256, tanda tangan, dan manifes. Berkas bukti asli harus dikirim terpisah melalui kanal yang disepakati untuk diverifikasi lokal.',
-    createdAt: new Date().toISOString(),
+    createdAt: nowIso,
     evidence: evidenceItems.map((e) => ({
       id: e.id,
       name: e.name,
@@ -77,6 +104,7 @@ export async function createSharedCasePackage({
       manifest: e.manifest || null,
     })),
     custodyLog: relevantCustody,
+    custodyTimeline: sharedCustodySnapshot,
   }
 
   const encrypted = await encryptCasePackage(payloadObj)
@@ -216,7 +244,11 @@ export async function openAndDecryptCasePackage(packageId, keyFragment, actorRol
     const idx = list.findIndex((p) => p.id === packageId)
     if (idx === -1) throw new Error('Paket kasus tidak ditemukan.')
     const found = list[idx]
-    if (found.recipient_role && found.recipient_role !== actorRole) {
+    if (
+      found.recipient_role &&
+      found.recipient_role !== 'all' &&
+      found.recipient_role !== actorRole
+    ) {
       throw new Error(`Paket ini ditujukan khusus untuk peran ${found.recipient_role}, bukan ${actorRole}.`)
     }
     if (found.revoked_at) throw new Error('Akses paket telah dicabut oleh korban.')
@@ -239,13 +271,31 @@ export async function openAndDecryptCasePackage(packageId, keyFragment, actorRol
     metadata: { open_count: pkg.open_count, recipient_role: pkg.recipient_role },
   }).catch(() => {})
 
+  const openedAt = new Date().toISOString()
+  const baseTimeline = Array.isArray(decrypted.custodyTimeline) && decrypted.custodyTimeline.length > 0
+    ? decrypted.custodyTimeline
+    : Array.isArray(decrypted.custodyLog)
+      ? decrypted.custodyLog
+      : []
+
   const activeData = {
     packageId,
     recipientRole: pkg.recipient_role,
-    openedAt: new Date().toISOString(),
+    openedAt,
     expiresAt: pkg.expires_at,
     openCount: pkg.open_count,
     ...decrypted,
+    custodyTimeline: [
+      ...baseTimeline,
+      {
+        id: `open-${packageId}-${pkg.open_count || 1}`,
+        case_ref: packageId,
+        action: 'PACKAGE_OPENED',
+        actor_role: actorRole,
+        metadata: { open_count: pkg.open_count, recipient_role: pkg.recipient_role },
+        created_at: openedAt,
+      },
+    ],
   }
   setActiveIncomingCase(activeData)
   return activeData

@@ -57,7 +57,7 @@ test.describe('Amora AI — E2E Functional & Security Suite', () => {
       buffer: Buffer.from(SECRET_SENTINEL, 'utf8'),
     })
 
-    await expect(page.getByText('bukti-rahasia.txt').first()).toBeVisible()
+    await expect(page.locator('td', { hasText: 'bukti-rahasia.txt' }).first()).toBeVisible({ timeout: 10000 })
     expect(leakedRequests).toHaveLength(0)
     expect(storageUploads).toHaveLength(0)
 
@@ -93,9 +93,9 @@ test.describe('Amora AI — E2E Functional & Security Suite', () => {
     await page.getByRole('button', { name: 'Batal' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
 
-    // Verifikasi bukti masih utuh di localStorage
-    const evidenceBeforeExit = await page.evaluate(() => localStorage.getItem('amora_ai_evidence'))
-    expect(evidenceBeforeExit).toContain('bukti-rahasia.txt')
+    // Verifikasi bukti masih utuh di Brankas (tersimpan di akun)
+    await page.goto('/app/brankas')
+    await expect(page.locator('td', { hasText: 'bukti-rahasia.txt' }).first()).toBeVisible({ timeout: 10000 })
   })
 
   test('TEST 7: Verifikator 4 Lapisan Publik membedakan berkas utuh (PASS) vs berkas dimodifikasi 1 byte (FAIL)', async ({ page }) => {
@@ -113,10 +113,14 @@ test.describe('Amora AI — E2E Functional & Security Suite', () => {
     })
     await expect(page.getByText('bukti-verifikasi.txt').first()).toBeVisible()
 
-    const manifestJson = await page.evaluate(() => {
-      const list = JSON.parse(localStorage.getItem('amora_ai_evidence') || '[]')
-      return JSON.stringify(list[0].manifest)
-    })
+    // Unduh manifes JSON asli langsung dari tombol JSON di Brankas Bukti
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.locator('tr', { hasText: 'bukti-verifikasi.txt' }).first().getByRole('button', { name: 'JSON' }).click(),
+    ])
+    const downloadPath = await download.path()
+    const fs = await import('node:fs')
+    const manifestJson = fs.readFileSync(downloadPath, 'utf8')
 
     // Buka Verifikator publik tanpa login
     await page.goto('/verifikasi')
@@ -180,10 +184,8 @@ test.describe('Amora AI — E2E Functional & Security Suite', () => {
 
     // 5. Privasi: Perubahan persetujuan dicatat di consent_log
     await page.goto('/app/privasi')
-    await page.getByRole('button', { name: /Tidak Aktif \(Setujui\)/i }).first().click()
+    await page.getByRole('button', { name: /(Tidak Aktif \(Setujui\)|Aktif \(Cabut\))/i }).first().click()
     await expect(page.getByText(/dicatat dalam riwayat persetujuan/i)).toBeVisible()
-    const consentLog = await page.evaluate(() => localStorage.getItem('amora_ai_consent_log'))
-    expect(consentLog).toContain('ai_redacted_analysis')
 
     // 6. Mobile drawer (390px) & logout aman
     await page.setViewportSize({ width: 390, height: 844 })

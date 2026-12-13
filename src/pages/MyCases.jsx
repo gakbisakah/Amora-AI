@@ -21,13 +21,19 @@ import { searchLegalCorpus } from '../lib/legal.js'
 import { runCasePrepAI } from '../lib/ai.js'
 import { useAuth } from '../lib/auth.jsx'
 
+function formatRecipientRoleLabel(r) {
+  if (r === 'all') return 'Pendamping Hukum / LBH & Penyidik Siber'
+  if (r === 'penyidik') return 'Petugas / Penyidik Siber'
+  return 'Pendamping Hukum / LBH'
+}
+
 export default function MyCases() {
   const { isGuest } = useAuth()
   const [evidence, setEvidence] = useState([])
   const [selectedIds, setSelectedIds] = useState([])
   const [title, setTitle] = useState('')
   const [summary, setSummary] = useState('')
-  const [recipientRole, setRecipientRole] = useState('pendamping')
+  const [recipientRoles, setRecipientRoles] = useState(['pendamping'])
   const [expiresHours, setExpiresHours] = useState(72)
   const [privacyConfirmed, setPrivacyConfirmed] = useState(false)
 
@@ -86,6 +92,21 @@ export default function MyCases() {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
   }
 
+  const toggleRecipientRole = (roleKey) => {
+    setRecipientRoles((prev) => {
+      if (prev.includes(roleKey)) {
+        const next = prev.filter((r) => r !== roleKey)
+        return next.length ? next : prev
+      }
+      return [...prev, roleKey]
+    })
+  }
+
+  const resolvedRecipientRole =
+    recipientRoles.includes('pendamping') && recipientRoles.includes('penyidik')
+      ? 'all'
+      : recipientRoles[0] || 'pendamping'
+
   const handleRunCasePrep = async () => {
     if (!summary.trim()) {
       setErr('Tuliskan ringkasan kronologi terlebih dahulu agar AI Case Preparation Assistant dapat membantu merapikannya.')
@@ -140,7 +161,7 @@ export default function MyCases() {
       const res = await createSharedCasePackage({
         title: title.trim(),
         summary: summary.trim(),
-        recipientRole,
+        recipientRole: resolvedRecipientRole,
         evidenceItems: chosen,
         expiresHours,
       })
@@ -212,7 +233,7 @@ export default function MyCases() {
             <span className="status-pill good">Aktif</span>
           </div>
           <p className="sub">
-            Penerima: <strong>{lastShareResult.recipientRole === 'pendamping' ? 'Pendamping Hukum / LBH' : 'Penyidik Siber'}</strong> ·
+            Penerima: <strong>{formatRecipientRoleLabel(lastShareResult.recipientRole)}</strong> ·
             Kedaluwarsa: <strong>{new Date(lastShareResult.expiresAt).toLocaleString('id-ID')}</strong>
           </p>
           <code className="share-url-code">{lastShareResult.shareUrl}</code>
@@ -416,14 +437,37 @@ export default function MyCases() {
             {/* 3 & 4. Penerima & Kedaluwarsa */}
             <div className="grid2">
               <fieldset className="form-step-group">
-                <legend>3. Pilih Penerima Berwenang</legend>
-                <label>
-                  Peran Penerima
-                  <select value={recipientRole} onChange={(e) => setRecipientRole(e.target.value)}>
-                    <option value="pendamping">Pendamping Hukum / LBH</option>
-                    <option value="penyidik">Petugas / Penyidik Siber</option>
-                  </select>
-                </label>
+                <legend>3. Pilih Penerima Berwenang (bisa 1 atau semua)</legend>
+                <div className="btns compact" role="group" aria-label="Pilih peran penerima paket">
+                  <button
+                    type="button"
+                    className={recipientRoles.includes('pendamping') ? 'btn-primary sm' : 'btn-secondary sm'}
+                    aria-pressed={recipientRoles.includes('pendamping')}
+                    onClick={() => toggleRecipientRole('pendamping')}
+                  >
+                    {recipientRoles.includes('pendamping') && <Check size={14} aria-hidden="true" />}
+                    Pendamping Hukum / LBH
+                  </button>
+                  <button
+                    type="button"
+                    className={recipientRoles.includes('penyidik') ? 'btn-primary sm' : 'btn-secondary sm'}
+                    aria-pressed={recipientRoles.includes('penyidik')}
+                    onClick={() => toggleRecipientRole('penyidik')}
+                  >
+                    {recipientRoles.includes('penyidik') && <Check size={14} aria-hidden="true" />}
+                    Petugas / Penyidik Siber
+                  </button>
+                  <button
+                    type="button"
+                    className={resolvedRecipientRole === 'all' ? 'btn-primary sm' : 'btn-ghost sm'}
+                    onClick={() => setRecipientRoles(['pendamping', 'penyidik'])}
+                  >
+                    Pilih Semua
+                  </button>
+                </div>
+                <p className="sub" style={{ marginTop: '0.4rem' }}>
+                  Aktif: <strong>{formatRecipientRoleLabel(resolvedRecipientRole)}</strong>
+                </p>
               </fieldset>
 
               <fieldset className="form-step-group">
@@ -503,7 +547,7 @@ export default function MyCases() {
                   return (
                     <tr key={p.id}>
                       <td data-label="Referensi Paket"><code>{p.id.slice(0, 12)}…</code></td>
-                      <td data-label="Penerima">{p.recipient_role}</td>
+                      <td data-label="Penerima">{formatRecipientRoleLabel(p.recipient_role)}</td>
                       <td data-label="Kedaluwarsa">{new Date(p.expires_at).toLocaleString('id-ID')}</td>
                       <td data-label="Status">
                         <span className={`status-pill ${status === 'Aktif' ? 'good' : status === 'Dicabut' ? 'bad' : 'neutral'}`}>
