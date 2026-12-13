@@ -1,15 +1,66 @@
 import '../landing-legacy.css'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import {
+  AlertTriangle,
+  ArrowRight,
+  Building2,
+  ClipboardCheck,
+  Clock,
+  FileCheck2,
+  FileImage,
+  Fingerprint,
+  Lock,
+  Scale,
+  SearchCheck,
+  Shield,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react'
 import Dropzone from '../components/Dropzone.jsx'
 import { sha256File } from '../lib/crypto.js'
 import { AuthPanel } from './Auth.jsx'
 
 const SLIDES = [
-  { label: 'Sambutan & Uji Hash', anim: 'slide-clip-reveal' },
-  { label: 'Pelayanan Publik', anim: 'slide-flip-3d' },
-  { label: 'Rantai Integritas', anim: 'slide-circle-reveal' },
-  { label: 'Modul & Peran', anim: 'slide-tilt-rise' },
+  { label: 'Sambutan & Uji Hash', anim: 'slide-editorial-in' },
+  { label: 'Tantangan & Solusi', anim: 'slide-editorial-in' },
+  { label: 'Arsitektur Preservasi', anim: 'slide-editorial-in' },
+  { label: 'Ruang Kerja 4 Peran', anim: 'slide-editorial-in' },
   { label: 'Masuk & Daftar Akun', anim: 'slide-inset-reveal' },
+]
+
+const ROLE_CARDS = [
+  {
+    key: 'korban',
+    badge: '01 · Korban',
+    title: 'Pelapor / Korban',
+    Icon: Shield,
+    responsibility: 'Menyegel bukti lokal di perangkat, menyusun kronologi, dan membagikan paket kasus terenkripsi E2EE.',
+    modules: ['Brankas Bukti', 'Kasus Saya (E2EE)', 'Takedown & Pelaporan', 'Rujukan Hukum'],
+  },
+  {
+    key: 'pendamping',
+    badge: '02 · Pendamping',
+    title: 'Pendamping Hukum / LBH',
+    Icon: Scale,
+    responsibility: 'Menerima paket kasus masuk yang dibagikan korban, memverifikasi keutuhan berkas, dan mendampingi pelaporan.',
+    modules: ['Kasus Masuk', 'Verifikator 4 Lapisan', 'Takedown & Pelaporan', 'Rujukan Hukum'],
+  },
+  {
+    key: 'penyidik',
+    badge: '03 · Penyidik',
+    title: 'Petugas / Penyidik Siber',
+    Icon: SearchCheck,
+    responsibility: 'Menguji 4 lapisan integritas kriptografi bukti dan meninjau jejak rantai custody append-only.',
+    modules: ['Kasus Masuk', 'Verifikator 4 Lapisan', 'Rantai Custody', 'Rujukan Hukum'],
+  },
+  {
+    key: 'admin',
+    badge: '04 · Admin',
+    title: 'Administrator Lembaga',
+    Icon: Building2,
+    responsibility: 'Menerbitkan dan mencabut kode undangan sekali pakai bagi Pendamping Hukum dan Penyidik Siber resmi.',
+    modules: ['Undangan Lembaga', 'Verifikator 4 Lapisan', 'Rujukan Hukum', 'Keamanan & Privasi'],
+  },
 ]
 
 export default function Landing() {
@@ -133,7 +184,7 @@ export default function Landing() {
                   Jembatan bukti digital yang <em>utuh</em> antara warga dan layanan hukum.
                 </h1>
                 <p className="lead">
-                  Amora AI menyegel tangkapan layar, video, dan percakapan ancaman secara kriptografis langsung di perangkat Anda, menelusuri kanal takedown resmi secara real-time, lalu merapikan lampiran pelaporan untuk UPTD PPA, Komdigi, LBH, dan Unit Siber Polri.
+                  Amora AI menyegel tangkapan layar, video, dan percakapan ancaman secara kriptografis langsung di perangkat Anda, menyusun paket kasus terenkripsi E2EE, serta menyediakan panduan pelaporan terstruktur untuk UPTD PPA, Komdigi, LBH, dan Unit Siber Polri.
                 </p>
                 <div className="row">
                   <button type="button" onClick={() => openAuthSlide('login')} className="btn lg">
@@ -192,28 +243,60 @@ export default function Landing() {
             <div className="sec-head deck-head-center">
               <span className="kicker">Tantangan &amp; Solusi Layanan Publik</span>
               <h2>Mengapa <em>Amora AI</em> dibutuhkan warga &amp; petugas?</h2>
-              <p>Menjembatani kesiapan bukti pelapor dengan kebutuhan verifikasi cepat dan transparan di institusi hukum.</p>
+              <p>Perbandingan konkret antara alur pelaporan konvensional yang rentan rusak dengan alur preservasi pra-forensik Amora AI.</p>
             </div>
             <div className="grid2 deck-compare">
-              <article className="bento-card">
+              <article className="bento-card ed-compare-card">
                 <div>
                   <span className="kicker">Hambatan Pelaporan Klasik</span>
-                  <h3>Bukti cepat rusak sebelum sempat diperiksa</h3>
+                  <h3>Bukti mudah terkompresi sebelum sempat diperiksa</h3>
+                  <div className="ed-doc-flow problem" aria-label="Ilustrasi alur masalah bukti digital">
+                    <div className="ed-doc-node">
+                      <FileImage size={16} aria-hidden="true" />
+                      <span>Tangkapan Layar</span>
+                    </div>
+                    <ArrowRight size={14} className="ed-doc-arrow" aria-hidden="true" />
+                    <div className="ed-doc-node warn">
+                      <AlertTriangle size={16} aria-hidden="true" />
+                      <span>Kompresi Chat</span>
+                    </div>
+                    <ArrowRight size={14} className="ed-doc-arrow" aria-hidden="true" />
+                    <div className="ed-doc-node fail">
+                      <XCircle size={16} aria-hidden="true" />
+                      <span>Sulit Dibuktikan</span>
+                    </div>
+                  </div>
                   <ul className="deck-list">
-                    <li>Tangkapan layar terkompresi saat dikirim ulang sehingga keasliannya mudah dibantah.</li>
+                    <li>Tangkapan layar terkompresi saat dikirim ulang sehingga hash dan metadata aslinya hilang.</li>
                     <li>Pelaku menghapus akun atau menarik pesan sebelum URL profil permanen sempat dicatat.</li>
-                    <li>Tautan pelaporan platform sering usang sehingga korban bingung melapor ke mana.</li>
+                    <li>Pelapor harus mengulang kronologi di banyak lembaga tanpa daftar periksa kanal resmi.</li>
                   </ul>
                 </div>
               </article>
-              <article className="bento-card dark">
+              <article className="bento-card dark ed-compare-card">
                 <div>
                   <span className="kicker kicker-light">Solusi Pra-Forensik Amora AI</span>
-                  <h3>Paket pelaporan terstandar &amp; siap triase</h3>
+                  <h3>Alur preservasi terstandar &amp; siap diverifikasi</h3>
+                  <div className="ed-doc-flow solution" aria-label="Ilustrasi alur solusi Amora AI">
+                    <div className="ed-doc-node dark-node">
+                      <Fingerprint size={16} aria-hidden="true" />
+                      <span>Segel Lokal</span>
+                    </div>
+                    <ArrowRight size={14} className="ed-doc-arrow light" aria-hidden="true" />
+                    <div className="ed-doc-node dark-node">
+                      <FileCheck2 size={16} aria-hidden="true" />
+                      <span>Manifes &amp; PDF</span>
+                    </div>
+                    <ArrowRight size={14} className="ed-doc-arrow light" aria-hidden="true" />
+                    <div className="ed-doc-node dark-node accent">
+                      <ClipboardCheck size={16} aria-hidden="true" />
+                      <span>Pelacak Kanal</span>
+                    </div>
+                  </div>
                   <ul className="deck-list light">
-                    <li>Sidik jari SHA-256 &amp; tanda tangan ECDSA dibuat detik itu juga tanpa unggahan berkas.</li>
-                    <li>Laporan PDF &amp; Manifes JSON mempercepat verifikasi petugas tanpa mengulang kronologi.</li>
-                    <li>Penelusuran jalur takedown real-time terhubung ke kanal layanan publik resmi RI.</li>
+                    <li>Sidik jari SHA-256 &amp; tanda tangan ECDSA P-256 dibuat langsung di perangkat tanpa unggah berkas.</li>
+                    <li>Laporan PDF &amp; Manifes JSON memudahkan pendamping dan penyidik memverifikasi keutuhan bukti.</li>
+                    <li>Daftar periksa &amp; pelacak status pelaporan mandiri ke kanal layanan publik resmi RI.</li>
                   </ul>
                 </div>
                 <div className="agency-chips">
@@ -228,79 +311,113 @@ export default function Landing() {
           </div>
         )}
 
-        {/* SLIDE 2: RANTAI INTEGRITAS T0 -> T2 */}
+        {/* SLIDE 2: ARSITEKTUR PRESERVASI T0 -> T1 -> T2 */}
         {active === 2 && (
           <div className="container deck-centered">
             <div className="sec-head deck-head-center">
               <span className="kicker">Arsitektur Preservasi Bukti</span>
-              <h2>Tiga lapis <em>akuntabilitas</em> anti-manipulasi</h2>
-              <p>Setiap berkas dilindungi jejak matematis yang dapat diverifikasi silang oleh pelapor, pendamping, dan penyidik.</p>
+              <h2>Tiga tahap <em>preservasi</em> yang saling terhubung</h2>
+              <p>Dari penyegelan lokal hingga verifikasi independen, setiap tahap menghasilkan keluaran matematis yang dapat diperiksa ulang.</p>
             </div>
-            <div className="chain-track deck-chain-big">
-              <article className="bento-card">
-                <span className="layer-num">T0 · Lokal di Perangkat</span>
-                <h3>Sidik Jari SHA-256 + ECDSA P-256</h3>
-                <p className="sub">Dihitung sepenuhnya di peramban melalui Web Crypto API. Berkas bukti sensitif tidak pernah meninggalkan perangkat pelapor.</p>
+
+            <div className="ed-pipeline" role="list" aria-label="Alur tiga tahap preservasi bukti">
+              <article className="bento-card ed-stage-card" role="listitem">
+                <div className="ed-stage-top">
+                  <span className="ed-stage-pill">T0 · Lokal di Perangkat</span>
+                  <Fingerprint size={18} className="ed-stage-icon" aria-hidden="true" />
+                </div>
+                <h3>Sidik Jari SHA-256 &amp; ECDSA P-256</h3>
+                <div className="ed-schematic">
+                  <span>Berkas asli</span>
+                  <ArrowRight size={13} aria-hidden="true" />
+                  <code>Web Crypto API</code>
+                </div>
+                <p className="sub">Hash dan tanda tangan kunci non-extractable dihitung sepenuhnya di peramban. Berkas sensitif tidak pernah diunggah.</p>
               </article>
-              <article className="bento-card tinted">
-                <span className="layer-num">T1 · Standar Lampiran Publik</span>
-                <h3>Manifes JSON &amp; Laporan PDF</h3>
-                <p className="sub">Menyusun dokumen pra-forensik bernomor referensi lengkap beserta panduan verifikasi independen bagi petugas penerima laporan.</p>
+
+              <div className="ed-pipeline-conn" aria-hidden="true">
+                <span className="ed-conn-line" />
+                <ArrowRight size={16} />
+              </div>
+
+              <article className="bento-card tinted ed-stage-card" role="listitem">
+                <div className="ed-stage-top">
+                  <span className="ed-stage-pill">T1 · Paket &amp; Enkripsi E2EE</span>
+                  <Lock size={18} className="ed-stage-icon" aria-hidden="true" />
+                </div>
+                <h3>Manifes JSON, PDF &amp; Berbagi E2EE</h3>
+                <div className="ed-schematic">
+                  <code>AES-256-GCM</code>
+                  <ArrowRight size={13} aria-hidden="true" />
+                  <span>Tautan #k=...</span>
+                </div>
+                <p className="sub">Menyusun dokumen pra-forensik dan paket kasus terenkripsi dengan kunci dekripsi hanya pada fragmen tautan.</p>
               </article>
-              <article className="bento-card">
-                <span className="layer-num">T2 · Verifikasi Independen</span>
-                <h3>Segel Waktu OpenTimestamps</h3>
-                <p className="sub">Hanya hash yang disegel ke jaringan Bitcoin. Keutuhan berkas tetap dapat dibuktikan bahkan tanpa server Amora AI.</p>
+
+              <div className="ed-pipeline-conn" aria-hidden="true">
+                <span className="ed-conn-line" />
+                <ArrowRight size={16} />
+              </div>
+
+              <article className="bento-card ed-stage-card" role="listitem">
+                <div className="ed-stage-top">
+                  <span className="ed-stage-pill">T2 · Verifikasi Independen</span>
+                  <Clock size={18} className="ed-stage-icon" aria-hidden="true" />
+                </div>
+                <h3>OpenTimestamps &amp; Uji 4 Lapisan</h3>
+                <div className="ed-schematic">
+                  <code>Hash saja</code>
+                  <ArrowRight size={13} aria-hidden="true" />
+                  <span>Bukti .ots</span>
+                </div>
+                <p className="sub">Hanya hash yang dicatat ke jaringan Bitcoin. Keutuhan berkas dapat diverifikasi publik tanpa perlu login.</p>
               </article>
+            </div>
+
+            <div className="ed-pipeline-foot">
+              <ShieldCheck size={15} aria-hidden="true" />
+              <span>Jaminan arsitektur: berkas mentah tetap 100% di perangkat pelapor · hanya metadata hash &amp; paket terenkripsi yang dibagikan.</span>
             </div>
           </div>
         )}
 
-        {/* SLIDE 3: MODUL PERLINDUNGAN & 3 PERAN TERPADU */}
+        {/* SLIDE 3: RUANG KERJA ADAPTIF 4 PERAN */}
         {active === 3 && (
           <div className="container deck-centered">
             <div className="sec-head deck-head-center">
-              <span className="kicker">Ruang Kerja Adaptif 3 Peran</span>
-              <h2>Fitur lengkap yang <em>menyesuaikan</em> peran Anda</h2>
-              <p>Pelapor, Pendamping Hukum/LBH, dan Penyidik Siber otomatis melihat menu navigasi yang paling relevan.</p>
+              <span className="kicker">Ruang Kerja Adaptif 4 Peran</span>
+              <h2>Empat peran dengan tanggung jawab yang <em>terpisah jelas</em></h2>
+              <p>Kontrol akses berbasis peran (RBAC) memastikan setiap pihak hanya melihat menu dan data yang sesuai kewenangannya.</p>
             </div>
-            <div className="bento-grid">
-              <article className="bento-card tinted bento-span-4">
-                <div>
-                  <span className="kicker">01 · Jalur Takedown</span>
-                  <h3>Pelacak penghapusan konten real-time</h3>
-                  <p className="sub">Menelusuri formulir NCII aktif &amp; kanal publik RI ke dalam checklist progres interaktif.</p>
-                </div>
-                <div className="mini-preview">
-                  <div className="mini-check done"><span>1. Kunci hash di Brankas</span><span>Selesai</span></div>
-                  <div className="mini-check"><span>2. Ajukan tiket Komdigi / SAPA 129</span><span>Siap</span></div>
-                </div>
-              </article>
 
-              <article className="bento-card bento-span-4">
-                <div>
-                  <span className="kicker">02 · Respon Darurat</span>
-                  <h3>Pendampingan saat diteror</h3>
-                  <p className="sub">Memetakan taktik pemerasan, rujukan pasal UU TPKS, dan 3 draf balasan pengulur waktu.</p>
-                </div>
-                <div className="mini-preview">
-                  <div className="mini-check"><strong>Rujukan Delik</strong><span className="tag">UU TPKS Ps. 14</span></div>
-                  <div className="mini-check"><span>Deteksi jalur darurat otomatis</span></div>
-                </div>
-              </article>
+            <div className="ed-roles-grid">
+              {ROLE_CARDS.map((r) => {
+                const RoleIcon = r.Icon
+                return (
+                  <article key={r.key} className={`bento-card ed-role-card tone-${r.key}`}>
+                    <div className="ed-role-head">
+                      <span className="ed-role-badge">{r.badge}</span>
+                      <span className="ed-role-icon-box" aria-hidden="true">
+                        <RoleIcon size={17} />
+                      </span>
+                    </div>
+                    <div>
+                      <h3>{r.title}</h3>
+                      <p className="sub">{r.responsibility}</p>
+                    </div>
+                    <div className="ed-role-modules" aria-label={`Modul aktif ${r.title}`}>
+                      {r.modules.map((m) => (
+                        <span key={m} className="ed-module-chip">{m}</span>
+                      ))}
+                    </div>
+                  </article>
+                )
+              })}
+            </div>
 
-              <article className="bento-card bento-span-4">
-                <div>
-                  <span className="kicker">03 · Audit &amp; Simulasi</span>
-                  <h3>Merkle root &amp; uji sidang</h3>
-                  <p className="sub">Audit kronologi tanpa mengirim isi berkas serta skor kesiapan pembuktian sidang.</p>
-                </div>
-                <div className="mini-term">
-                  <span>$ merkle_audit --no-pii</span><br />
-                  root: 9f4c8a...d21e [verified]<br />
-                  kesiapan: 84% · 1 tambalan
-                </div>
-              </article>
+            <div className="ed-pipeline-foot">
+              <Lock size={15} aria-hidden="true" />
+              <span>Pendaftaran publik otomatis berstatus Pelapor/Korban · Peran Pendamping &amp; Penyidik memerlukan kode undangan lembaga sekali pakai.</span>
             </div>
           </div>
         )}

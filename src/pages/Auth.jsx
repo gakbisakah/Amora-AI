@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
   ArrowRight,
-  ArrowUp,
   Building2,
   Eye,
   EyeOff,
@@ -200,17 +199,12 @@ export function AuthPanel({ initialMode = 'login', embedded = false, onBackToTop
               </Link>
             </div>
           )}
-          {embedded && onBackToTop ? (
-            <button type="button" className="back back-btn" onClick={onBackToTop}>
-              <ArrowUp size={15} aria-hidden="true" />
-              <span>Kembali ke slide awal</span>
-            </button>
-          ) : !embedded ? (
+          {!embedded && (
             <Link to="/" className="back desktop-only-back">
               <ArrowLeft size={15} aria-hidden="true" />
               <span>Kembali ke beranda</span>
             </Link>
-          ) : null}
+          )}
 
           <div className="auth-head">
             <span className="auth-kicker">
