@@ -3,11 +3,51 @@ import config from '../../config.json'
 import { supabase } from './supabase.js'
 import { validatePassword, generateSecureHex } from './security.js'
 import { getOrCreateSigningKey, registerPublicKeyInSupabase } from './keystore.js'
+import AuthTransitionOverlay from '../components/AuthTransitionOverlay.jsx'
 
 const GUEST_KEY = config.storageKeys.guestUser
 const DEFAULT_ROLE = config.app.defaultRole
 const Ctx = createContext(null)
 export const useAuth = () => useContext(Ctx)
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+/**
+ * Hapus seluruh cache & penyimpanan sementara sisi klien saat logout:
+ * - sessionStorage & localStorage (termasuk token sesi & cache aplikasi)
+ * - Cache Storage API (termasuk cache Service Worker / PWA)
+ * - Cookie non-HttpOnly pada origin saat ini
+ */
+export async function clearAllClientCaches() {
+  try {
+    sessionStorage.clear()
+  } catch {}
+  try {
+    localStorage.clear()
+  } catch {}
+  try {
+    if (typeof navigator !== 'undefined' && navigator.serviceWorker?.getRegistrations) {
+      const regs = await navigator.serviceWorker.getRegistrations()
+      await Promise.all(regs.map((reg) => reg.unregister().catch(() => false)))
+    }
+  } catch {}
+  try {
+    if (typeof caches !== 'undefined' && typeof caches.keys === 'function') {
+      const names = await caches.keys()
+      await Promise.all(names.map((name) => caches.delete(name).catch(() => false)))
+    }
+  } catch {}
+  try {
+    if (typeof document !== 'undefined' && document.cookie) {
+      document.cookie.split(';').forEach((c) => {
+        const name = c.split('=')[0]?.trim()
+        if (name) {
+          document.cookie = `${name}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/`
+        }
+      })
+    }
+  } catch {}
+}
 
 function normalizeRole(r) {
   return r && config.roles[r] ? r : DEFAULT_ROLE
@@ -17,6 +57,7 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
   const [serverRole, setServerRole] = useState(null)
   const [ready, setReady] = useState(false)
+  const [transitionState, setTransitionState] = useState(null)
 
   const syncProfileRole = async (authUser) => {
     if (!supabase || !authUser?.id) {
@@ -129,22 +170,36 @@ export function AuthProvider({ children }) {
         throw new Error('Email dan kata sandi wajib diisi.')
       }
       if (!supabase) {
-        throw new Error('Layanan autentikasi server belum dikonfigurasi. Gunakan tombol Mode Tamu jika ingin mencoba secara lokal.')
+        throw new Error('Layanan autentikasi server belum dikonfigurasi.')
       }
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: cleanEmail,
-        password: cleanPass,
+      setTransitionState({
+        type: 'login',
+        title: 'Membuka Ruang Kerja…',
+        subtitle: 'Memverifikasi kredensial dan menyelaraskan peran keamanan Anda.',
       })
-      if (error) {
-        throw new Error('Email atau kata sandi salah. Akses ditolak.')
+      const started = Date.now()
+      try {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password: cleanPass,
+        })
+        if (error) {
+          throw new Error('Email atau kata sandi salah. Akses ditolak.')
+        }
+        if (!data?.user) {
+          throw new Error('Gagal memulai sesi autentikasi.')
+        }
+        localStorage.removeItem(GUEST_KEY)
+        setUser(data.user)
+        await syncProfileRole(data.user)
+        const elapsed = Date.now() - started
+        if (elapsed < 650) await sleep(650 - elapsed)
+        setTimeout(() => setTransitionState(null), 180)
+        return data.user
+      } catch (err) {
+        setTransitionState(null)
+        throw err
       }
-      if (!data?.user) {
-        throw new Error('Gagal memulai sesi autentikasi.')
-      }
-      localStorage.removeItem(GUEST_KEY)
-      setUser(data.user)
-      await syncProfileRole(data.user)
-      return data.user
     },
 
     // Pendaftaran publik HANYA membuat peran 'korban'.
@@ -218,17 +273,37 @@ export function AuthProvider({ children }) {
       return role
     },
 
-    async signOut() {
-      if (supabase) {
-        try {
-          await supabase.auth.signOut()
-        } catch {}
+    async signOut(onBeforeClear) {
+      setTransitionState({
+        type: 'logout',
+        title: 'Menutup Sesi dengan Aman…',
+        subtitle: 'Menghapus seluruh cache lokal, sesi, dan data sementara.',
+      })
+      const started = Date.now()
+      try {
+        if (supabase) {
+          try {
+            await supabase.auth.signOut()
+          } catch {}
+        }
+        await clearAllClientCaches()
+        const elapsed = Date.now() - started
+        if (elapsed < 650) await sleep(650 - elapsed)
+        if (typeof onBeforeClear === 'function') {
+          onBeforeClear()
+        }
+        setServerRole(null)
+        setUser(null)
+      } finally {
+        setTimeout(() => setTransitionState(null), 200)
       }
-      localStorage.removeItem(GUEST_KEY)
-      setServerRole(null)
-      setUser(null)
     },
   }
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+  return (
+    <Ctx.Provider value={value}>
+      {children}
+      <AuthTransitionOverlay state={transitionState} />
+    </Ctx.Provider>
+  )
 }

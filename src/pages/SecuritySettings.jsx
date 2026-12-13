@@ -53,11 +53,7 @@ export default function SecuritySettings() {
   }
 
   const handleSafeLogout = async () => {
-    try {
-      sessionStorage.clear()
-    } catch {}
-    navigate('/', { replace: true })
-    await signOut()
+    await signOut(() => navigate('/', { replace: true }))
   }
 
   const activeKey = keys.find((k) => k.active)

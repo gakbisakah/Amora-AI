@@ -131,11 +131,7 @@ export default function AppLayout() {
 
   const handleSignOut = async () => {
     setDrawerOpen(false)
-    try {
-      sessionStorage.clear()
-    } catch {}
-    await signOut()
-    navigate('/', { replace: true })
+    await signOut(() => navigate('/', { replace: true }))
   }
 
   const allowed = roleConfig.allowedRoutes || []

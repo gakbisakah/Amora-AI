@@ -103,8 +103,7 @@ export default function Privacy() {
       await panicWipe({ supabaseClient: supabase, redirect: false })
       setShowDeleteModal(false)
       setConfirmDeleteText('')
-      navigate('/', { replace: true })
-      await signOut()
+      await signOut(() => navigate('/', { replace: true }))
     } catch (x) {
       setErr(x.message || 'Gagal menghapus data di server.')
     } finally {
