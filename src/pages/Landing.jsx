@@ -471,46 +471,6 @@ export default function Landing() {
           />
         ))}
       </nav>
-
-      {/* Mobile-only Bottom Slide Controls */}
-      <nav className="deck-mobile-controls" aria-label="Navigasi slide Android">
-        <button
-          type="button"
-          className="deck-mobile-nav-btn"
-          disabled={active === 0}
-          onClick={() => goTo(active - 1)}
-        >
-          ← Sebelumnya
-        </button>
-        <div className="deck-mobile-dots" aria-hidden="false">
-          {SLIDES.map((s, idx) => (
-            <button
-              key={s.label}
-              type="button"
-              className={`deck-mobile-dot ${active === idx ? 'active' : ''}`}
-              onClick={() => goTo(idx)}
-              aria-label={`Buka slide ${idx + 1}: ${s.label}`}
-            />
-          ))}
-        </div>
-        {active < total - 1 ? (
-          <button
-            type="button"
-            className="deck-mobile-nav-btn primary"
-            onClick={() => goTo(active + 1)}
-          >
-            Lanjut →
-          </button>
-        ) : (
-          <button
-            type="button"
-            className="deck-mobile-nav-btn primary"
-            onClick={() => goTo(0, true)}
-          >
-            ↑ Awal
-          </button>
-        )}
-      </nav>
     </div>
   )
 }

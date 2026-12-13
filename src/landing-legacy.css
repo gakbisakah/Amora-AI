@@ -1091,8 +1091,15 @@
 
   .deck-dots,
   .deck-scroll-cue,
-  .deck-back-top {
+  .deck-mobile-controls {
     display: none;
+  }
+
+  .deck-back-top {
+    width: 40px;
+    height: 40px;
+    right: 14px;
+    bottom: calc(14px + env(safe-area-inset-bottom));
   }
 
   .deck-stage {
@@ -1102,77 +1109,21 @@
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: contain;
-    padding-top: calc(1.25rem + env(safe-area-inset-top));
-    padding-bottom: calc(5.25rem + env(safe-area-inset-bottom));
+    padding-top: calc(1.15rem + env(safe-area-inset-top));
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom));
   }
 
   .deck-stage.full-bleed {
-    padding-top: calc(0.5rem + env(safe-area-inset-top));
-    padding-bottom: calc(4.75rem + env(safe-area-inset-bottom));
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
   }
 
-  .deck-mobile-controls {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 55;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.55rem 0.85rem calc(0.55rem + env(safe-area-inset-bottom));
-    background: rgba(255, 255, 255, 0.94);
-    backdrop-filter: blur(14px);
-    border-top: 1px solid var(--line);
-    box-shadow: 0 -6px 20px rgba(11, 16, 32, 0.08);
-  }
-
-  .deck-mobile-nav-btn {
-    border: 1px solid var(--line-strong);
-    background: var(--card);
-    color: var(--ink);
-    border-radius: 10px;
-    padding: 0.5rem 0.8rem;
-    font-size: 0.8rem;
-    font-weight: 600;
-    min-height: 40px;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-
-  .deck-mobile-nav-btn.primary {
-    background: linear-gradient(180deg, var(--accent-mid) 0%, var(--accent) 100%);
-    color: #FFFFFF;
-    border-color: transparent;
-  }
-
-  .deck-mobile-nav-btn:disabled {
-    opacity: 0.38;
-    cursor: not-allowed;
-  }
-
-  .deck-mobile-dots {
-    display: flex;
-    align-items: center;
-    gap: 0.38rem;
-  }
-
-  .deck-mobile-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 999px;
-    border: 0;
-    padding: 0;
-    background: #CBD5E1;
-    transition: width 0.25s var(--ease), background-color 0.2s ease;
-  }
-
-  .deck-mobile-dot.active {
-    width: 22px;
-    background: var(--accent-mid);
+  .deck-shell .auth-right-seamless {
+    padding: 1.25rem 1.15rem 2rem;
+    overflow-y: auto;
+    align-items: flex-start;
   }
 }
 
