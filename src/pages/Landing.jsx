@@ -245,27 +245,29 @@ export default function Landing() {
               <h2>Mengapa <em>Amora AI</em> dibutuhkan warga &amp; petugas?</h2>
               <p>Perbandingan konkret antara alur pelaporan konvensional yang rentan rusak dengan alur preservasi pra-forensik Amora AI.</p>
             </div>
-            <div className="grid2 deck-compare">
+            <div className="deck-compare">
               <article className="bento-card ed-compare-card">
-                <div>
+                <div className="ed-compare-left">
                   <span className="kicker">Hambatan Pelaporan Klasik</span>
                   <h3>Bukti mudah terkompresi sebelum sempat diperiksa</h3>
                   <div className="ed-doc-flow problem" aria-label="Ilustrasi alur masalah bukti digital">
                     <div className="ed-doc-node">
-                      <FileImage size={16} aria-hidden="true" />
+                      <FileImage size={15} aria-hidden="true" />
                       <span>Tangkapan Layar</span>
                     </div>
                     <ArrowRight size={14} className="ed-doc-arrow" aria-hidden="true" />
                     <div className="ed-doc-node warn">
-                      <AlertTriangle size={16} aria-hidden="true" />
+                      <AlertTriangle size={15} aria-hidden="true" />
                       <span>Kompresi Chat</span>
                     </div>
                     <ArrowRight size={14} className="ed-doc-arrow" aria-hidden="true" />
                     <div className="ed-doc-node fail">
-                      <XCircle size={16} aria-hidden="true" />
+                      <XCircle size={15} aria-hidden="true" />
                       <span>Sulit Dibuktikan</span>
                     </div>
                   </div>
+                </div>
+                <div className="ed-compare-right">
                   <ul className="deck-list">
                     <li>Tangkapan layar terkompresi saat dikirim ulang sehingga hash dan metadata aslinya hilang.</li>
                     <li>Pelaku menghapus akun atau menarik pesan sebelum URL profil permanen sempat dicatat.</li>
@@ -273,38 +275,41 @@ export default function Landing() {
                   </ul>
                 </div>
               </article>
+
               <article className="bento-card dark ed-compare-card">
-                <div>
+                <div className="ed-compare-left">
                   <span className="kicker kicker-light">Solusi Pra-Forensik Amora AI</span>
                   <h3>Alur preservasi terstandar &amp; siap diverifikasi</h3>
                   <div className="ed-doc-flow solution" aria-label="Ilustrasi alur solusi Amora AI">
                     <div className="ed-doc-node dark-node">
-                      <Fingerprint size={16} aria-hidden="true" />
+                      <Fingerprint size={15} aria-hidden="true" />
                       <span>Segel Lokal</span>
                     </div>
                     <ArrowRight size={14} className="ed-doc-arrow light" aria-hidden="true" />
                     <div className="ed-doc-node dark-node">
-                      <FileCheck2 size={16} aria-hidden="true" />
+                      <FileCheck2 size={15} aria-hidden="true" />
                       <span>Manifes &amp; PDF</span>
                     </div>
                     <ArrowRight size={14} className="ed-doc-arrow light" aria-hidden="true" />
                     <div className="ed-doc-node dark-node accent">
-                      <ClipboardCheck size={16} aria-hidden="true" />
+                      <ClipboardCheck size={15} aria-hidden="true" />
                       <span>Pelacak Kanal</span>
                     </div>
                   </div>
+                </div>
+                <div className="ed-compare-right">
                   <ul className="deck-list light">
                     <li>Sidik jari SHA-256 &amp; tanda tangan ECDSA P-256 dibuat langsung di perangkat tanpa unggah berkas.</li>
                     <li>Laporan PDF &amp; Manifes JSON memudahkan pendamping dan penyidik memverifikasi keutuhan bukti.</li>
                     <li>Daftar periksa &amp; pelacak status pelaporan mandiri ke kanal layanan publik resmi RI.</li>
                   </ul>
-                </div>
-                <div className="agency-chips">
-                  <span className="agency-chip">UPTD PPA / SAPA 129</span>
-                  <span className="agency-chip">Aduan Konten Komdigi</span>
-                  <span className="agency-chip">Unit Siber Polri</span>
-                  <span className="agency-chip">LBH</span>
-                  <span className="agency-chip">StopNCII.org</span>
+                  <div className="agency-chips">
+                    <span className="agency-chip">UPTD PPA / SAPA 129</span>
+                    <span className="agency-chip">Aduan Konten Komdigi</span>
+                    <span className="agency-chip">Unit Siber Polri</span>
+                    <span className="agency-chip">LBH</span>
+                    <span className="agency-chip">StopNCII.org</span>
+                  </div>
                 </div>
               </article>
             </div>

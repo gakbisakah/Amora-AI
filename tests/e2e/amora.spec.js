@@ -194,8 +194,8 @@ test.describe('Amora AI — E2E Functional & Security Suite', () => {
     await page.getByRole('button', { name: /Tutup menu/i }).click()
     await expect(page.locator('.mobile-drawer.open')).toHaveCount(0)
 
-    await page.goto('/app/keamanan')
-    await page.getByRole('button', { name: /Keluar Akun dengan Aman/i }).click()
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.getByRole('button', { name: /Keluar akun/i }).click()
     await expect(page).toHaveURL(/\/$/)
     await expect(
       page.getByRole('heading', { name: /Jembatan bukti digital yang utuh antara warga dan layanan hukum\./i })

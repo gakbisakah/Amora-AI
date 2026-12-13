@@ -1,15 +1,11 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { KeyRound, LogOut, ShieldCheck, Globe } from 'lucide-react'
+import { KeyRound } from 'lucide-react'
 import { listLocalSigningKeys, rotateSigningKey } from '../lib/keystore.js'
 import { useAuth } from '../lib/auth.jsx'
-import { useI18n } from '../lib/i18n.jsx'
 import { supabase } from '../lib/supabase.js'
 
 export default function SecuritySettings() {
-  const { user, isGuest, role, roleConfig, redeemInviteCode, signOut } = useAuth()
-  const { locale, setLocale } = useI18n()
-  const navigate = useNavigate()
+  const { user, isGuest, role, redeemInviteCode } = useAuth()
 
   const [inviteCode, setInviteCode] = useState('')
   const [keys, setKeys] = useState([])
@@ -52,20 +48,16 @@ export default function SecuritySettings() {
     }
   }
 
-  const handleSafeLogout = async () => {
-    await signOut(() => navigate('/', { replace: true }))
-  }
-
   const activeKey = keys.find((k) => k.active)
 
   return (
     <>
       <div className="page-head">
         <div>
-          <span className="kicker">Keamanan Kunci &amp; Sesi</span>
+          <span className="kicker">Keamanan Kunci &amp; Akun</span>
           <h1>Pengaturan Keamanan</h1>
           <p className="sub">
-            Kelola status kunci penandatangan ECDSA P-256 perangkat Anda, keamanan sesi, bahasa antarmuka, dan penukaran kode undangan lembaga.
+            Kelola status kunci penandatangan ECDSA P-256 perangkat Anda dan penukaran kode undangan lembaga.
           </p>
         </div>
       </div>
@@ -111,43 +103,7 @@ export default function SecuritySettings() {
         )}
       </section>
 
-      {/* 2. Keamanan Sesi & Keluar Aman */}
-      <section className="card" style={{ marginTop: '1rem' }}>
-        <div className="card-head-row">
-          <div>
-            <span className="layer-num">Keamanan Sesi</span>
-            <h2>
-              <ShieldCheck size={18} aria-hidden="true" style={{ verticalAlign: 'text-bottom', marginRight: '0.4rem' }} />
-              Sesi Aktif &amp; Keluar Aman
-            </h2>
-          </div>
-          <button type="button" className="btn-secondary sm" onClick={handleSafeLogout}>
-            <LogOut size={15} aria-hidden="true" /> Keluar Akun dengan Aman
-          </button>
-        </div>
-        <p className="sub">
-          Peran aktif: <strong>{roleConfig.label}</strong> ({isGuest ? 'Mode Tamu Lokal' : 'Akun Terdaftar'}).
-          Keluar dengan aman akan mengakhiri sesi autentikasi dan membersihkan data sesi sementara tanpa menghapus bukti lokal atau kunci perangkat Anda.
-        </p>
-      </section>
-
-      {/* 3. Bahasa Antarmuka */}
-      <section className="card panel-form" style={{ marginTop: '1rem' }}>
-        <h3>
-          <Globe size={17} aria-hidden="true" style={{ verticalAlign: 'text-bottom', marginRight: '0.4rem' }} />
-          Bahasa Antarmuka
-        </h3>
-        <label style={{ maxWidth: '420px' }}>
-          Pilihan Bahasa / Gaya Bahasa
-          <select value={locale} onChange={(e) => setLocale(e.target.value)}>
-            <option value="id">Bahasa Indonesia (Standar)</option>
-            <option value="id-simple">Bahasa Indonesia Sederhana (Ramah Trauma)</option>
-            <option value="en">English</option>
-          </select>
-        </label>
-      </section>
-
-      {/* 4. Penukaran Kode Undangan Lembaga (khusus korban akun cloud) */}
+      {/* 2. Penukaran Kode Undangan Lembaga (khusus korban akun cloud) */}
       {!isGuest && role === 'korban' && (
         <form className="card panel-form" style={{ marginTop: '1rem' }} onSubmit={handleRedeemInvite}>
           <h3>Tukar Kode Undangan Lembaga</h3>
