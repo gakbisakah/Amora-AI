@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   LayoutDashboard,
@@ -81,17 +81,61 @@ export default function AppLayout() {
 
   const [collapsed, setCollapsed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const drawerCloseRef = useRef(null)
+  const menuButtonRef = useRef(null)
 
   useEffect(() => {
     setDrawerOpen(false)
   }, [location.pathname])
 
+  // Mobile navigation behaves as a real modal drawer: Escape closes it,
+  // keyboard focus stays inside, and focus returns to the menu trigger.
+  useEffect(() => {
+    if (!drawerOpen) return undefined
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    drawerCloseRef.current?.focus()
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setDrawerOpen(false)
+        return
+      }
+      if (event.key !== 'Tab') return
+
+      const drawer = document.querySelector('.mobile-drawer.open')
+      const focusable = drawer?.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+      )
+      if (!focusable?.length) return
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      document.removeEventListener('keydown', handleKeyDown)
+      menuButtonRef.current?.focus()
+    }
+  }, [drawerOpen])
+
   const handleSignOut = async () => {
+    setDrawerOpen(false)
     try {
       sessionStorage.clear()
     } catch {}
-    navigate('/', { replace: true })
     await signOut()
+    navigate('/', { replace: true })
   }
 
   const allowed = roleConfig.allowedRoutes || []
@@ -117,6 +161,7 @@ export default function AppLayout() {
                 to={item.to}
                 end={item.end}
                 className={({ isActive }) => `navlink ${isActive ? 'active' : ''}`}
+                aria-label={collapsed && !isMobile ? item.label : undefined}
                 title={collapsed && !isMobile ? item.label : undefined}
               >
                 <Icon size={18} strokeWidth={1.9} aria-hidden="true" className="nav-icon" />
@@ -204,10 +249,16 @@ export default function AppLayout() {
           <aside
             className="mobile-drawer open"
             aria-label="Menu navigasi seluler"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="mobile-drawer-title"
+            id="mobile-navigation-drawer"
           >
             <div className="sidebar-top">
+              <span id="mobile-drawer-title" className="sr-only">Navigasi Amora AI</span>
               <Logo />
               <button
+                ref={drawerCloseRef}
                 type="button"
                 className="sidebar-collapse-btn"
                 onClick={() => setDrawerOpen(false)}
@@ -261,10 +312,12 @@ export default function AppLayout() {
           <div className="app-header-left">
             <button
               type="button"
+              ref={menuButtonRef}
               className="mobile-menu-btn"
               onClick={() => setDrawerOpen(true)}
               aria-label="Buka menu navigasi"
               aria-expanded={drawerOpen}
+              aria-controls="mobile-navigation-drawer"
             >
               <Menu size={20} />
             </button>

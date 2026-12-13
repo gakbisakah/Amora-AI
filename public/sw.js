@@ -1,6 +1,6 @@
 // Service Worker PWA Offline-First Amora AI
 // Hanya menyimpan aset statis shell aplikasi; TIDAK PERNAH menyimpan respons auth, API AI, atau data sensitif.
-const CACHE_NAME = 'amora-shell-v2'
+const CACHE_NAME = 'amora-shell-v3'
 const CORE_ASSETS = ['/', '/index.html', '/favicon.svg', '/manifest.webmanifest']
 
 self.addEventListener('install', (event) => {

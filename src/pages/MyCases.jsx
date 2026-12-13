@@ -46,19 +46,36 @@ export default function MyCases() {
   const [editableDraft, setEditableDraft] = useState('')
 
   const [busy, setBusy] = useState(false)
+  const [loadingData, setLoadingData] = useState(true)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
 
   const loadAll = async () => {
-    const [ev, pkgs, logs] = await Promise.all([
-      listEvidence(),
-      listMyCasePackages(),
-      listCustodyEvents(),
-    ])
-    setEvidence(ev)
-    setPackages(pkgs)
-    setCustody(logs)
-    setChainStatus(await verifyCustodyChain(logs))
+    setLoadingData(true)
+    try {
+      const results = await Promise.allSettled([
+        listEvidence(),
+        listMyCasePackages(),
+        listCustodyEvents(),
+      ])
+      const [evidenceResult, packageResult, custodyResult] = results
+      const ev = evidenceResult.status === 'fulfilled' && Array.isArray(evidenceResult.value) ? evidenceResult.value : []
+      const pkgs = packageResult.status === 'fulfilled' && Array.isArray(packageResult.value) ? packageResult.value : []
+      const logs = custodyResult.status === 'fulfilled' && Array.isArray(custodyResult.value) ? custodyResult.value : []
+      setEvidence(ev)
+      setPackages(pkgs)
+      setCustody(logs)
+      setChainStatus(await verifyCustodyChain(logs))
+
+      const failed = results.filter((result) => result.status === 'rejected').length
+      if (failed) {
+        setErr(`${failed} sumber data belum berhasil dimuat. Periksa koneksi atau izin akun, lalu muat ulang halaman.`)
+      }
+    } catch (error) {
+      setErr(error?.message || 'Gagal memuat data ruang kerja.')
+    } finally {
+      setLoadingData(false)
+    }
   }
 
   useEffect(() => {
@@ -146,11 +163,17 @@ export default function MyCases() {
     }
   }
 
-  const handleCopyShareLink = () => {
+  const handleCopyShareLink = async () => {
     if (!lastShareResult?.shareUrl) return
-    navigator.clipboard?.writeText(lastShareResult.shareUrl)
-    setCopiedLink(true)
-    setTimeout(() => setCopiedLink(false), 2000)
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Fitur salin tidak tersedia pada peramban ini.')
+      await navigator.clipboard.writeText(lastShareResult.shareUrl)
+      setCopiedLink(true)
+      setMsg('Tautan aman berhasil disalin. Kirim hanya kepada penerima yang berwenang.')
+      window.setTimeout(() => setCopiedLink(false), 2000)
+    } catch (error) {
+      setErr(error?.message || 'Tautan belum dapat disalin. Salin teks tautan secara manual.')
+    }
   }
 
   const confirmRevoke = async () => {
@@ -230,7 +253,9 @@ export default function MyCases() {
           </span>
         </div>
 
-        {evidence.length === 0 ? (
+        {loadingData ? (
+          <div className="empty" role="status">Memuat metadata bukti dan paket kasus…</div>
+        ) : evidence.length === 0 ? (
           <div className="empty">
             Belum ada bukti tersegel di Brankas.{' '}
             <Link to="/app/brankas">Amankan bukti terlebih dahulu →</Link>

@@ -1,23 +1,39 @@
+import { lazy, Suspense } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import { useAuth } from './lib/auth.jsx'
 import AppLayout from './components/AppLayout.jsx'
 import Landing from './pages/Landing.jsx'
 import { Login, Register } from './pages/Auth.jsx'
-import Dashboard from './pages/Dashboard.jsx'
-import Vault from './pages/Vault.jsx'
-import Verifier from './pages/Verifier.jsx'
-import Takedown from './pages/Takedown.jsx'
-import Admin from './pages/Admin.jsx'
-import MyCases from './pages/MyCases.jsx'
-import IncomingCases from './pages/IncomingCases.jsx'
-import LegalAssistant from './pages/LegalAssistant.jsx'
-import SecuritySettings from './pages/SecuritySettings.jsx'
-import Privacy from './pages/Privacy.jsx'
-import Support from './pages/Support.jsx'
+
+// Keep the public landing and authentication screens eager. Authenticated tools are
+// loaded only when their route is opened so the first application bundle stays small.
+const Dashboard = lazy(() => import('./pages/Dashboard.jsx'))
+const Vault = lazy(() => import('./pages/Vault.jsx'))
+const Verifier = lazy(() => import('./pages/Verifier.jsx'))
+const Takedown = lazy(() => import('./pages/Takedown.jsx'))
+const Admin = lazy(() => import('./pages/Admin.jsx'))
+const MyCases = lazy(() => import('./pages/MyCases.jsx'))
+const IncomingCases = lazy(() => import('./pages/IncomingCases.jsx'))
+const LegalAssistant = lazy(() => import('./pages/LegalAssistant.jsx'))
+const SecuritySettings = lazy(() => import('./pages/SecuritySettings.jsx'))
+const Privacy = lazy(() => import('./pages/Privacy.jsx'))
+const Support = lazy(() => import('./pages/Support.jsx'))
+
+function RouteLoading() {
+  return (
+    <div className="route-loading" role="status" aria-live="polite" aria-label="Memuat halaman">
+      <span className="route-loading-mark" aria-hidden="true" />
+      <div>
+        <strong>Menyiapkan ruang kerja</strong>
+        <p>Memuat fitur yang Anda pilih…</p>
+      </div>
+    </div>
+  )
+}
 
 function Private({ children }) {
   const { user, ready } = useAuth()
-  if (!ready) return <div className="boot">Memuat ruang kerja…</div>
+  if (!ready) return <div className="boot" role="status">Memuat ruang kerja…</div>
   return user ? children : <Navigate to="/masuk" replace />
 }
 
@@ -29,30 +45,34 @@ function RoleGuard({ route, children }) {
   return children
 }
 
+function AppRoute({ children }) {
+  return <Suspense fallback={<RouteLoading />}>{children}</Suspense>
+}
+
 export default function App() {
   return (
     <Routes>
-        <Route path="/" element={<Landing />} />
-        <Route path="/masuk" element={<Login />} />
-        <Route path="/daftar" element={<Register />} />
-        {/* Halaman Publik Tanpa Login */}
-        <Route path="/verifikasi" element={<Verifier isPublic />} />
-        <Route path="/bantuan" element={<Support isPublic />} />
+      <Route path="/" element={<Landing />} />
+      <Route path="/masuk" element={<Login />} />
+      <Route path="/daftar" element={<Register />} />
+      {/* Public pages remain available without authentication. */}
+      <Route path="/verifikasi" element={<AppRoute><Verifier isPublic /></AppRoute>} />
+      <Route path="/bantuan" element={<AppRoute><Support isPublic /></AppRoute>} />
 
-        <Route path="/app" element={<Private><AppLayout /></Private>}>
-          <Route index element={<Dashboard />} />
-          <Route path="brankas" element={<RoleGuard route="/app/brankas"><Vault /></RoleGuard>} />
-          <Route path="kasus-saya" element={<RoleGuard route="/app/kasus-saya"><MyCases /></RoleGuard>} />
-          <Route path="kasus-masuk" element={<RoleGuard route="/app/kasus-masuk"><IncomingCases /></RoleGuard>} />
-          <Route path="verifikator" element={<RoleGuard route="/app/verifikator"><Verifier /></RoleGuard>} />
-          <Route path="takedown" element={<RoleGuard route="/app/takedown"><Takedown /></RoleGuard>} />
-          <Route path="hukum" element={<RoleGuard route="/app/hukum"><LegalAssistant /></RoleGuard>} />
-          <Route path="admin" element={<RoleGuard route="/app/admin"><Admin /></RoleGuard>} />
-          <Route path="keamanan" element={<RoleGuard route="/app/keamanan"><SecuritySettings /></RoleGuard>} />
-          <Route path="privasi" element={<RoleGuard route="/app/privasi"><Privacy /></RoleGuard>} />
-          <Route path="bantuan" element={<RoleGuard route="/app/bantuan"><Support /></RoleGuard>} />
-        </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <Route path="/app" element={<Private><AppLayout /></Private>}>
+        <Route index element={<AppRoute><Dashboard /></AppRoute>} />
+        <Route path="brankas" element={<RoleGuard route="/app/brankas"><AppRoute><Vault /></AppRoute></RoleGuard>} />
+        <Route path="kasus-saya" element={<RoleGuard route="/app/kasus-saya"><AppRoute><MyCases /></AppRoute></RoleGuard>} />
+        <Route path="kasus-masuk" element={<RoleGuard route="/app/kasus-masuk"><AppRoute><IncomingCases /></AppRoute></RoleGuard>} />
+        <Route path="verifikator" element={<RoleGuard route="/app/verifikator"><AppRoute><Verifier /></AppRoute></RoleGuard>} />
+        <Route path="takedown" element={<RoleGuard route="/app/takedown"><AppRoute><Takedown /></AppRoute></RoleGuard>} />
+        <Route path="hukum" element={<RoleGuard route="/app/hukum"><AppRoute><LegalAssistant /></AppRoute></RoleGuard>} />
+        <Route path="admin" element={<RoleGuard route="/app/admin"><AppRoute><Admin /></AppRoute></RoleGuard>} />
+        <Route path="keamanan" element={<RoleGuard route="/app/keamanan"><AppRoute><SecuritySettings /></AppRoute></RoleGuard>} />
+        <Route path="privasi" element={<RoleGuard route="/app/privasi"><AppRoute><Privacy /></AppRoute></RoleGuard>} />
+        <Route path="bantuan" element={<RoleGuard route="/app/bantuan"><AppRoute><Support /></AppRoute></RoleGuard>} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   )
 }

@@ -30,8 +30,9 @@ function writeLocal(key, val) {
 
 async function getCloudUser() {
   if (!supabase || localStorage.getItem(config.storageKeys.guestUser)) return null
-  const { data } = await supabase.auth.getUser()
-  return data?.user || null
+  const { data, error } = await supabase.auth.getSession()
+  if (error) throw error
+  return data?.session?.user || null
 }
 
 export async function createSharedCasePackage({
@@ -138,11 +139,12 @@ export async function createSharedCasePackage({
 export async function listMyCasePackages() {
   const user = await getCloudUser()
   if (user) {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from(config.supabase.tables.casePackages)
       .select('*')
       .eq('owner_id', user.id)
       .order('created_at', { ascending: false })
+    if (error) throw error
     return data || []
   }
   return readLocal(PKG_KEY)

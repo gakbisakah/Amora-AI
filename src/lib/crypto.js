@@ -48,8 +48,10 @@ export async function sha256File(file) {
 // Menggunakan kunci persisten NON-EXTRACTABLE di IndexedDB
 export async function signEvidence(hashHex, ts = new Date().toISOString(), opts = {}) {
   const keyRec = await getOrCreateSigningKey()
+  // Signing is a local cryptographic operation. Key-directory synchronization is
+  // best-effort and must never block the user's ability to seal evidence offline.
   if (opts.supabaseClient && opts.userId) {
-    await registerPublicKeyInSupabase(opts.supabaseClient, opts.userId, keyRec)
+    void registerPublicKeyInSupabase(opts.supabaseClient, opts.userId, keyRec).catch(() => {})
   }
   const payload = `2|${hashHex}|${ts}|${keyRec.fingerprint}`
   const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, keyRec.privateKey, enc.encode(payload))

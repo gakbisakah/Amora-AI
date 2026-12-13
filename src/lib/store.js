@@ -25,15 +25,17 @@ const localTd = () => {
 
 async function getCloudUser() {
   if (!supabase || localStorage.getItem(GUEST_KEY)) return null
-  const { data } = await supabase.auth.getUser()
-  return data?.user || null
+  const { data, error } = await supabase.auth.getSession()
+  if (error) throw error
+  return data?.session?.user || null
 }
 
 // Hanya metadata (hash, tanda tangan, manifes). Berkas asli TIDAK pernah disimpan atau diunggah.
 export async function listEvidence() {
   const user = await getCloudUser()
   if (user) {
-    const { data } = await supabase.from(TBL_EVIDENCE).select('*').order('captured_at', { ascending: false })
+    const { data, error } = await supabase.from(TBL_EVIDENCE).select('*').order('captured_at', { ascending: false })
+    if (error) throw error
     return data || []
   }
   return local()
@@ -71,7 +73,8 @@ export async function addEvidence(r) {
 export async function patchEvidence(id, patch) {
   const user = await getCloudUser()
   if (user) {
-    await supabase.from(TBL_EVIDENCE).update(patch).eq('id', id)
+    const { error } = await supabase.from(TBL_EVIDENCE).update(patch).eq('id', id)
+    if (error) throw error
     return
   }
   localStorage.setItem(KEY, JSON.stringify(local().map((e) => (e.id === id ? { ...e, ...patch } : e))))
@@ -80,7 +83,8 @@ export async function patchEvidence(id, patch) {
 export async function removeEvidence(id) {
   const user = await getCloudUser()
   if (user) {
-    await supabase.from(TBL_EVIDENCE).delete().eq('id', id)
+    const { error } = await supabase.from(TBL_EVIDENCE).delete().eq('id', id)
+    if (error) throw error
     return
   }
   localStorage.setItem(KEY, JSON.stringify(local().filter((e) => e.id !== id)))
@@ -139,7 +143,8 @@ export function getStatusProvenance(status, actorRole = 'korban') {
 export async function listTakedownCases() {
   const user = await getCloudUser()
   if (user) {
-    const { data } = await supabase.from(TBL_TAKEDOWN).select('*').order('created_at', { ascending: false })
+    const { data, error } = await supabase.from(TBL_TAKEDOWN).select('*').order('created_at', { ascending: false })
+    if (error) throw error
     return data || []
   }
   return localTd()
@@ -194,7 +199,8 @@ export async function saveTakedownCase(entry) {
 export async function patchTakedownCase(id, patch) {
   const user = await getCloudUser()
   if (user) {
-    await supabase.from(TBL_TAKEDOWN).update(patch).eq('id', id)
+    const { error } = await supabase.from(TBL_TAKEDOWN).update(patch).eq('id', id)
+    if (error) throw error
     return
   }
   localStorage.setItem(TD_KEY, JSON.stringify(localTd().map((c) => (c.id === id ? { ...c, ...patch } : c))))
@@ -203,7 +209,8 @@ export async function patchTakedownCase(id, patch) {
 export async function removeTakedownCase(id) {
   const user = await getCloudUser()
   if (user) {
-    await supabase.from(TBL_TAKEDOWN).delete().eq('id', id)
+    const { error } = await supabase.from(TBL_TAKEDOWN).delete().eq('id', id)
+    if (error) throw error
     return
   }
   localStorage.setItem(TD_KEY, JSON.stringify(localTd().filter((c) => c.id !== id)))

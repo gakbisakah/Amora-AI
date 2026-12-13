@@ -59,11 +59,23 @@ export default function Vault() {
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
 
-  const load = () => listEvidence().then(setItems)
+  const load = async () => {
+    try {
+      const records = await listEvidence()
+      setItems(Array.isArray(records) ? records : [])
+    } catch (error) {
+      setErr(error?.message || 'Data Brankas belum dapat dimuat. Periksa koneksi lalu coba lagi.')
+    }
+  }
+
   const loadKeys = async () => {
-    const k = await getOrCreateSigningKey()
-    setActiveKey(k)
-    setKeyHistory(await listLocalSigningKeys())
+    try {
+      const k = await getOrCreateSigningKey()
+      setActiveKey(k)
+      setKeyHistory(await listLocalSigningKeys())
+    } catch (error) {
+      setErr(error?.message || 'Keystore peramban belum dapat diakses. Periksa dukungan IndexedDB dan Web Crypto.')
+    }
   }
 
   useEffect(() => {
@@ -160,10 +172,15 @@ export default function Vault() {
     }
   }
 
-  const handleCopyHash = (id, hash) => {
-    navigator.clipboard?.writeText(hash)
-    setCopiedId(id)
-    setTimeout(() => setCopiedId(''), 1800)
+  const handleCopyHash = async (id, hash) => {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard tidak tersedia pada peramban ini.')
+      await navigator.clipboard.writeText(hash)
+      setCopiedId(id)
+      window.setTimeout(() => setCopiedId(''), 1800)
+    } catch (error) {
+      setErr(error?.message || 'Hash belum dapat disalin. Silakan salin secara manual.')
+    }
   }
 
   const handleRotateKey = async () => {
@@ -174,6 +191,8 @@ export default function Vault() {
       setActiveKey(fresh)
       setKeyHistory(await listLocalSigningKeys())
       setMsg(`Kunci penandatangan berhasil dirotasi. Sidik jari aktif baru: ${fresh.fingerprint.slice(0, 16)}…`)
+    } catch (error) {
+      setErr(error?.message || 'Gagal merotasi kunci penandatangan.')
     } finally {
       setBusy('')
     }

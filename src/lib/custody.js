@@ -54,8 +54,9 @@ export async function computeCustodyEntryHash(entry) {
 
 async function isCloudAuthed() {
   if (!supabase || localStorage.getItem(config.storageKeys.guestUser)) return false
-  const { data } = await supabase.auth.getUser()
-  return Boolean(data?.user?.id)
+  const { data, error } = await supabase.auth.getSession()
+  if (error) return false
+  return Boolean(data?.session?.user?.id)
 }
 
 export async function appendCustodyEvent({ caseRef, action, actorRole = 'korban', metadata = {} }) {
