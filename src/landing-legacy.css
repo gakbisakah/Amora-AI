@@ -1333,7 +1333,7 @@
 .auth-kicker {
   font: 700 0.7rem/1.2 var(--mono);
   letter-spacing: 0.08em;
-  color: var(--accent-mid);
+  color: var(--accent);
   text-transform: uppercase;
 }
 

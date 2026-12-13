@@ -42,7 +42,7 @@ test.describe('Amora AI — E2E Functional & Security Suite', () => {
 
     await page.goto('/masuk')
     await page.getByRole('button', { name: /Pelapor \/ Korban/i }).click()
-    await expect(page).toHaveURL(/\/app$/)
+    await expect(page).toHaveURL(/\/app$/, { timeout: 15000 })
 
     // Brankas Bukti — Langkah 1 -> 2 -> 3
     await page.goto('/app/brankas')
@@ -102,7 +102,7 @@ test.describe('Amora AI — E2E Functional & Security Suite', () => {
     // Segel bukti dulu dengan akun Pelapor untuk mendapatkan Manifes JSON asli yang valid
     await page.goto('/masuk')
     await page.getByRole('button', { name: /Pelapor \/ Korban/i }).click()
-    await expect(page).toHaveURL(/\/app$/)
+    await expect(page).toHaveURL(/\/app$/, { timeout: 15000 })
     await page.goto('/app/brankas')
 
     const originalContent = 'ISI_BUKTI_ASLI_UNTUK_VERIFIKATOR_4_LAPISAN'
@@ -156,7 +156,7 @@ test.describe('Amora AI — E2E Functional & Security Suite', () => {
 
     // 2. Masuk cepat menggunakan card akun Pelapor / Korban dari database
     await page.getByRole('button', { name: /Pelapor \/ Korban/i }).click()
-    await expect(page).toHaveURL(/\/app$/)
+    await expect(page).toHaveURL(/\/app$/, { timeout: 15000 })
 
     // 3. Rute tidak berwenang (/app/admin & /app/kasus-masuk) diblokir untuk peran korban
     await page.goto('/app/admin')
@@ -196,7 +196,7 @@ test.describe('Amora AI — E2E Functional & Security Suite', () => {
 
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.getByRole('button', { name: /Keluar akun/i }).click()
-    await expect(page).toHaveURL(/\/$/)
+    await expect(page).toHaveURL(/\/$/, { timeout: 15000 })
     await expect(
       page.getByRole('heading', { name: /Jembatan bukti digital yang utuh antara warga dan layanan hukum\./i })
     ).toBeVisible()

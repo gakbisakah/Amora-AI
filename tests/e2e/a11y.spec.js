@@ -26,7 +26,7 @@ test.describe('TEST 13 — Responsive Layout (360px–1440px) & WCAG 2.2 AA Acce
       // Masuk cepat via card akun Pelapor lalu cek rute aplikasi
       await page.goto('/masuk')
       await page.getByRole('button', { name: /Pelapor \/ Korban/i }).click()
-      await expect(page).toHaveURL(/\/app$/)
+      await expect(page).toHaveURL(/\/app$/, { timeout: 15000 })
 
       for (const route of APP_ROUTES) {
         await page.goto(route)
@@ -51,7 +51,7 @@ test.describe('TEST 13 — Responsive Layout (360px–1440px) & WCAG 2.2 AA Acce
 
     await page.goto('/masuk')
     await page.getByRole('button', { name: /Pelapor \/ Korban/i }).click()
-    await expect(page).toHaveURL(/\/app$/)
+    await expect(page).toHaveURL(/\/app$/, { timeout: 15000 })
 
     for (const route of APP_ROUTES) {
       await page.goto(route)

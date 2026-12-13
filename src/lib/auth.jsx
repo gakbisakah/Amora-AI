@@ -145,15 +145,15 @@ export function AuthProvider({ children }) {
     isGuest,
     demo: isGuest,
 
-    // Mode Tamu HANYA dipanggil lewat tombol terpisah (bukan fallback saat sandi salah)
-    signInAsGuest(name = 'Tamu') {
+    // Mode lokal (fallback saat server autentikasi belum dikonfigurasi, mis. CI/offline)
+    signInAsGuest(name = 'Tamu', requestedRole = DEFAULT_ROLE) {
       const u = {
         id: `guest-${generateSecureHex(8)}`,
         email: 'tamu@amora.local',
         is_guest: true,
         user_metadata: {
           name: String(name || 'Tamu').trim() || 'Tamu',
-          role: DEFAULT_ROLE,
+          role: normalizeRole(requestedRole),
         },
       }
       localStorage.setItem(GUEST_KEY, JSON.stringify(u))

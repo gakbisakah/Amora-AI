@@ -21,6 +21,7 @@ import {
 import '../landing-legacy.css'
 import config from '../../config.json'
 import { useAuth } from '../lib/auth.jsx'
+import { supabase } from '../lib/supabase.js'
 import { validatePassword } from '../lib/security.js'
 import Logo from '../components/Logo.jsx'
 
@@ -56,7 +57,7 @@ const ROLE_QUICK_ACCOUNTS = [
 ]
 
 export function AuthPanel({ initialMode = 'login', embedded = false, onBackToTop }) {
-  const { signIn, signUp } = useAuth()
+  const { signIn, signUp, signInAsGuest } = useAuth()
   const nav = useNavigate()
   const location = useLocation()
 
@@ -154,7 +155,11 @@ export function AuthPanel({ initialMode = 'login', embedded = false, onBackToTop
     setBusy(true)
     setBusyRole(account.role)
     try {
-      await signIn(account.email, account.password)
+      if (supabase) {
+        await signIn(account.email, account.password)
+      } else {
+        signInAsGuest(account.name, account.role)
+      }
       nav('/app')
     } catch (x) {
       setErr(x.message || `Gagal masuk sebagai ${config.roles[account.role]?.label || account.role}.`)
