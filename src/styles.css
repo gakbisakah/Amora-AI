@@ -1895,7 +1895,7 @@ textarea:focus {
 .app-shell .nav-label {
   padding-inline: 12px;
   margin-bottom: 5px;
-  color: #7b8b9b;
+  color: #52657a;
   font-size: 10px;
   letter-spacing: 0.1em;
 }
@@ -2384,7 +2384,7 @@ textarea:focus {
 .dashboard-stat-helper {
   display: block;
   margin-top: 8px;
-  color: #78899a;
+  color: #52657a;
   font-size: 11px;
   line-height: 1.4;
 }
@@ -2429,7 +2429,7 @@ textarea:focus {
 }
 
 .dashboard-step-number {
-  color: #9aaab7;
+  color: #52657a;
   font-family: var(--mono);
   font-size: 12px;
   font-weight: 650;
@@ -2582,7 +2582,7 @@ textarea:focus {
 }
 
 .route-loading strong { display: block; font-size: 14px; }
-.route-loading p { margin: 3px 0 0; color: #758697; font-size: 12px; }
+.route-loading p { margin: 3px 0 0; color: #52657a; font-size: 12px; }
 
 .route-loading-mark {
   width: 34px;
@@ -2669,7 +2669,7 @@ textarea:focus {
   .dashboard-activity-table td { padding: 3px 0; border: 0; }
   .dashboard-activity-table td:nth-child(2) { margin-top: 3px; }
   .dashboard-activity-table td:nth-child(4) { display: none; }
-  .dashboard-table-mobile-meta { display: block; margin-top: 2px; color: #82909d; font-size: 10.5px; }
+  .dashboard-table-mobile-meta { display: block; margin-top: 2px; color: #52657a; font-size: 10.5px; }
   .dashboard-activity-table .status-pill { margin-top: 5px; }
 }
 
