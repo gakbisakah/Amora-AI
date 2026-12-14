@@ -63,8 +63,55 @@ const ROLE_CARDS = [
   },
 ]
 
+function useTilt() {
+  const raf = useRef(0)
+  return {
+    onMouseMove: (e) => {
+      const el = e.currentTarget
+      cancelAnimationFrame(raf.current)
+      raf.current = requestAnimationFrame(() => {
+        const r = el.getBoundingClientRect()
+        const x = (e.clientX - r.left) / r.width - 0.5
+        const y = (e.clientY - r.top) / r.height - 0.5
+        el.style.setProperty('--rx', `${(-y * 7).toFixed(2)}deg`)
+        el.style.setProperty('--ry', `${(x * 9).toFixed(2)}deg`)
+      })
+    },
+    onMouseLeave: (e) => {
+      e.currentTarget.style.setProperty('--rx', '0deg')
+      e.currentTarget.style.setProperty('--ry', '0deg')
+    },
+  }
+}
+
+function DecodeHash({ value }) {
+  const [txt, setTxt] = useState(value)
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setTxt(value)
+      return
+    }
+    const chars = '0123456789abcdef'
+    let n = 0
+    const id = setInterval(() => {
+      n += 2
+      setTxt(
+        value
+          .split('')
+          .map((c, i) => (i < n ? c : chars[Math.floor(Math.random() * 16)]))
+          .join('')
+      )
+      if (n >= value.length) clearInterval(id)
+    }, 22)
+    return () => clearInterval(id)
+  }, [value])
+  return <code>{txt}</code>
+}
+
 export default function Landing() {
   const [active, setActive] = useState(0)
+  const [dir, setDir] = useState(1)
+  const [leaving, setLeaving] = useState(false)
   const [returningTop, setReturningTop] = useState(false)
   const [authMode, setAuthMode] = useState('login')
   const [h, setH] = useState(null)
@@ -73,14 +120,25 @@ export default function Landing() {
   const wheelLock = useRef(false)
   const touchStart = useRef(null)
   const stageRef = useRef(null)
+  const switching = useRef(false)
+  const tilt = useTilt()
   const total = SLIDES.length
 
   const goTo = useCallback(
     (idx, fromTopBtn = false) => {
+      const next = Math.max(0, Math.min(total - 1, idx))
+      if (next === active || switching.current) return
+      switching.current = true
+      setDir(next > active ? 1 : -1)
       setReturningTop(Boolean(fromTopBtn))
-      setActive(Math.max(0, Math.min(total - 1, idx)))
+      setLeaving(true)
+      setTimeout(() => {
+        setActive(next)
+        setLeaving(false)
+        switching.current = false
+      }, 280)
     },
-    [total]
+    [active, total]
   )
 
   const openAuthSlide = (mode) => {
@@ -161,32 +219,39 @@ export default function Landing() {
   return (
     <div
       className="deck-shell"
+      style={{ '--s': active }}
       onWheel={onWheel}
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
+      <div className="deck-aurora" aria-hidden="true">
+        <i />
+        <i />
+        <i />
+      </div>
+
       {/* Active Slide Stage (Animasi aktif di Desktop & Android) */}
       <div
         ref={stageRef}
         key={`${active}-${returningTop ? 'top' : 'nav'}`}
-        className={`deck-stage ${returningTop && active === 0 ? 'slide-return-top' : SLIDES[active].anim} ${active === total - 1 ? 'full-bleed' : ''}`}
+        className={`deck-stage ${leaving ? 'is-leaving' : 'is-entering'} ${dir > 0 ? 'dir-next' : 'dir-prev'} ${active === total - 1 ? 'full-bleed slide-inset-reveal' : ''}`}
       >
         {/* SLIDE 0: HERO & UJI HASH LOKAL */}
         {active === 0 && (
           <div className="container">
             <div className="hero deck-hero">
               <div>
-                <div className="live-pill">
+                <div className="live-pill" data-reveal style={{ '--i': 0 }}>
                   <span className="live-dot" aria-hidden="true" />
                   <span>100% Lokal di Peramban · Nol Unggahan Berkas</span>
                 </div>
-                <h1>
+                <h1 data-reveal style={{ '--i': 1 }}>
                   Jembatan bukti digital yang <em>utuh</em> antara warga dan layanan hukum.
                 </h1>
-                <p className="lead">
+                <p className="lead" data-reveal style={{ '--i': 2 }}>
                   Amora AI menyegel tangkapan layar, video, dan percakapan ancaman secara kriptografis langsung di perangkat Anda, menyusun paket kasus terenkripsi E2EE, serta menyediakan panduan pelaporan terstruktur untuk UPTD PPA, Komdigi, LBH, dan Unit Siber Polri.
                 </p>
-                <div className="row">
+                <div className="row" data-reveal style={{ '--i': 3 }}>
                   <button type="button" onClick={() => openAuthSlide('login')} className="btn lg">
                     Masuk Akun →
                   </button>
@@ -194,14 +259,14 @@ export default function Landing() {
                     Daftar Akun Baru
                   </button>
                 </div>
-                <div className="trust-strip">
+                <div className="trust-strip" data-reveal style={{ '--i': 4 }}>
                   <span>SHA-256 &amp; ECDSA P-256</span>
                   <span>Segel Waktu OpenTimestamps</span>
                   <span>Verifikator Terbuka Anti-Manipulasi</span>
                 </div>
               </div>
 
-              <div className="live-window">
+              <div className="live-window tilt" data-reveal style={{ '--i': 3 }} {...tilt}>
                 <div className="window-chrome">
                   <div className="window-dots" aria-hidden="true"><span /><span /><span /></div>
                   <span className="window-title">local-sha256-verifier · offline</span>
@@ -228,7 +293,7 @@ export default function Landing() {
                           {copied ? 'Tersalin' : 'Salin hash'}
                         </button>
                       </div>
-                      <code>{h.hash}</code>
+                      <DecodeHash value={h.hash} />
                     </div>
                   )}
                 </div>
@@ -240,13 +305,13 @@ export default function Landing() {
         {/* SLIDE 1: TANTANGAN & SOLUSI PELAYANAN PUBLIK */}
         {active === 1 && (
           <div className="container deck-centered">
-            <div className="sec-head deck-head-center">
+            <div className="sec-head deck-head-center" data-reveal style={{ '--i': 0 }}>
               <span className="kicker">Tantangan &amp; Solusi Layanan Publik</span>
               <h2>Mengapa <em>Amora AI</em> dibutuhkan warga &amp; petugas?</h2>
               <p>Perbandingan konkret antara alur pelaporan konvensional yang rentan rusak dengan alur preservasi pra-forensik Amora AI.</p>
             </div>
             <div className="deck-compare">
-              <article className="bento-card ed-compare-card">
+              <article className="bento-card ed-compare-card" data-reveal style={{ '--i': 1 }}>
                 <div className="ed-compare-left">
                   <span className="kicker">Hambatan Pelaporan Klasik</span>
                   <h3>Bukti mudah terkompresi sebelum sempat diperiksa</h3>
@@ -276,7 +341,7 @@ export default function Landing() {
                 </div>
               </article>
 
-              <article className="bento-card dark ed-compare-card">
+              <article className="bento-card dark ed-compare-card" data-reveal style={{ '--i': 2 }}>
                 <div className="ed-compare-left">
                   <span className="kicker kicker-light">Solusi Pra-Forensik Amora AI</span>
                   <h3>Alur preservasi terstandar &amp; siap diverifikasi</h3>
@@ -319,14 +384,14 @@ export default function Landing() {
         {/* SLIDE 2: ARSITEKTUR PRESERVASI T0 -> T1 -> T2 */}
         {active === 2 && (
           <div className="container deck-centered">
-            <div className="sec-head deck-head-center">
+            <div className="sec-head deck-head-center" data-reveal style={{ '--i': 0 }}>
               <span className="kicker">Arsitektur Preservasi Bukti</span>
               <h2>Tiga tahap <em>preservasi</em> yang saling terhubung</h2>
               <p>Dari penyegelan lokal hingga verifikasi independen, setiap tahap menghasilkan keluaran matematis yang dapat diperiksa ulang.</p>
             </div>
 
             <div className="ed-pipeline" role="list" aria-label="Alur tiga tahap preservasi bukti">
-              <article className="bento-card ed-stage-card" role="listitem">
+              <article className="bento-card ed-stage-card" role="listitem" data-reveal style={{ '--i': 1 }}>
                 <div className="ed-stage-top">
                   <span className="ed-stage-pill">T0 · Lokal di Perangkat</span>
                   <Fingerprint size={18} className="ed-stage-icon" aria-hidden="true" />
@@ -345,7 +410,7 @@ export default function Landing() {
                 <ArrowRight size={16} />
               </div>
 
-              <article className="bento-card tinted ed-stage-card" role="listitem">
+              <article className="bento-card tinted ed-stage-card" role="listitem" data-reveal style={{ '--i': 2 }}>
                 <div className="ed-stage-top">
                   <span className="ed-stage-pill">T1 · Paket &amp; Enkripsi E2EE</span>
                   <Lock size={18} className="ed-stage-icon" aria-hidden="true" />
@@ -364,7 +429,7 @@ export default function Landing() {
                 <ArrowRight size={16} />
               </div>
 
-              <article className="bento-card ed-stage-card" role="listitem">
+              <article className="bento-card ed-stage-card" role="listitem" data-reveal style={{ '--i': 3 }}>
                 <div className="ed-stage-top">
                   <span className="ed-stage-pill">T2 · Verifikasi Independen</span>
                   <Clock size={18} className="ed-stage-icon" aria-hidden="true" />
@@ -379,7 +444,7 @@ export default function Landing() {
               </article>
             </div>
 
-            <div className="ed-pipeline-foot">
+            <div className="ed-pipeline-foot" data-reveal style={{ '--i': 4 }}>
               <ShieldCheck size={15} aria-hidden="true" />
               <span>Jaminan arsitektur: berkas mentah tetap 100% di perangkat pelapor · hanya metadata hash &amp; paket terenkripsi yang dibagikan.</span>
             </div>
@@ -389,17 +454,27 @@ export default function Landing() {
         {/* SLIDE 3: RUANG KERJA ADAPTIF 4 PERAN */}
         {active === 3 && (
           <div className="container deck-centered">
-            <div className="sec-head deck-head-center">
+            <div className="sec-head deck-head-center" data-reveal style={{ '--i': 0 }}>
               <span className="kicker">Ruang Kerja Adaptif 4 Peran</span>
               <h2>Empat peran dengan tanggung jawab yang <em>terpisah jelas</em></h2>
               <p>Kontrol akses berbasis peran (RBAC) memastikan setiap pihak hanya melihat menu dan data yang sesuai kewenangannya.</p>
             </div>
 
             <div className="ed-roles-grid">
-              {ROLE_CARDS.map((r) => {
+              {ROLE_CARDS.map((r, idx) => {
                 const RoleIcon = r.Icon
                 return (
-                  <article key={r.key} className={`bento-card ed-role-card tone-${r.key}`}>
+                  <article
+                    key={r.key}
+                    className={`bento-card ed-role-card tone-${r.key}`}
+                    data-reveal
+                    style={{ '--i': idx }}
+                    onMouseMove={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect()
+                      e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`)
+                      e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`)
+                    }}
+                  >
                     <div className="ed-role-head">
                       <span className="ed-role-badge">{r.badge}</span>
                       <span className="ed-role-icon-box" aria-hidden="true">
@@ -420,7 +495,7 @@ export default function Landing() {
               })}
             </div>
 
-            <div className="ed-pipeline-foot">
+            <div className="ed-pipeline-foot" data-reveal style={{ '--i': 4 }}>
               <Lock size={15} aria-hidden="true" />
               <span>Pendaftaran publik otomatis berstatus Pelapor/Korban · Peran Pendamping &amp; Penyidik memerlukan kode undangan lembaga sekali pakai.</span>
             </div>
@@ -470,6 +545,7 @@ export default function Landing() {
             key={s.label}
             type="button"
             className={`deck-dot ${active === idx ? 'active' : ''}`}
+            data-label={s.label}
             onClick={() => goTo(idx)}
             title={`${idx + 1}. ${s.label}`}
             aria-label={`Buka slide ${idx + 1}: ${s.label}`}

@@ -1707,3 +1707,124 @@
 .logo.monogram.light .logo-text {
   color: #FFFFFF;
 }
+
+/* ───────── ANIMASI PREMIUM ───────── */
+
+/* Latar aurora: bergeser mengikuti slide aktif */
+.deck-aurora { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.deck-aurora i {
+  position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55;
+  transition: transform 1.4s cubic-bezier(.16,1,.3,1);
+  will-change: transform;
+}
+.deck-aurora i:nth-child(1) { width: 46vw; height: 46vw; left: -12vw; top: -18vw; background: rgba(15,118,110,.22);
+  transform: translate(calc(var(--s) * 16vw), calc(var(--s) * 7vh)); }
+.deck-aurora i:nth-child(2) { width: 38vw; height: 38vw; right: -10vw; top: 30vh; background: rgba(23,50,77,.18);
+  transform: translate(calc(var(--s) * -9vw), calc(var(--s) * -8vh)); }
+.deck-aurora i:nth-child(3) { width: 26vw; height: 26vw; left: 40vw; bottom: -14vw; background: rgba(94,234,212,.2);
+  transform: translate(calc(var(--s) * -12vw), calc(var(--s) * -5vh)); }
+.deck-stage, .deck-scroll-cue, .deck-dots { position: relative; z-index: 1; }
+.deck-scroll-cue, .deck-dots { position: fixed; }
+
+/* Keluar sesuai arah */
+.deck-stage { --out: -44px; --from: 56px; }
+.deck-stage.dir-prev { --out: 44px; --from: -56px; }
+.deck-stage.is-leaving { animation: stageOut .28s cubic-bezier(.7,0,.84,0) both; pointer-events: none; }
+@keyframes stageOut {
+  to { opacity: 0; transform: translateY(var(--out)) scale(.96); filter: blur(8px); }
+}
+
+/* Masuk: elemen muncul bergiliran (fill-mode backwards agar hover tetap jalan) */
+.deck-stage.is-entering [data-reveal] {
+  animation: revealIn .8s cubic-bezier(.16,1,.3,1) backwards;
+  animation-delay: calc(var(--i, 0) * 95ms + 60ms);
+}
+@keyframes revealIn {
+  from { opacity: 0; transform: translateY(var(--from)) scale(.97); filter: blur(10px); }
+}
+
+/* Slide 0: kartu verifikator mengambang dan miring */
+.deck-shell .tilt {
+  transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform .25s ease-out, box-shadow .3s ease;
+}
+.deck-shell .live-window { animation: floaty 6s ease-in-out infinite; }
+@keyframes floaty { 50% { translate: 0 -8px; } }
+.deck-shell .live-window:hover { box-shadow: 0 40px 80px -20px rgba(15,118,110,.35); }
+
+/* Slide 1: sisi masalah rusak, sisi solusi bersinar */
+.deck-stage.is-entering .ed-compare-card:first-child {
+  animation: degrade 1.1s .5s ease-out both;
+}
+@keyframes degrade {
+  0%   { filter: none; }
+  25%  { transform: translateX(-4px); }
+  40%  { transform: translateX(4px); }
+  55%  { transform: translateX(-2px); }
+  100% { filter: saturate(.55) contrast(.96); transform: none; }
+}
+.deck-stage.is-entering .ed-doc-node.fail { animation: failBlink 1.2s .9s ease-in-out 2 both; }
+@keyframes failBlink { 50% { box-shadow: 0 0 0 5px rgba(185,28,28,.18); } }
+.deck-stage.is-entering .ed-compare-card.dark::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, rgba(94,234,212,.28) 50%, transparent 65%);
+  transform: translateX(-120%); animation: sheen 1.5s 1.1s cubic-bezier(.16,1,.3,1) forwards;
+}
+@keyframes sheen { to { transform: translateX(120%); } }
+.deck-stage.is-entering .ed-doc-flow.solution .ed-doc-node {
+  animation: nodePop .5s cubic-bezier(.34,1.56,.64,1) backwards;
+}
+.deck-stage.is-entering .ed-doc-flow.solution .ed-doc-node:nth-child(1) { animation-delay: .9s; }
+.deck-stage.is-entering .ed-doc-flow.solution .ed-doc-node:nth-child(3) { animation-delay: 1.15s; }
+.deck-stage.is-entering .ed-doc-flow.solution .ed-doc-node:nth-child(5) { animation-delay: 1.4s; }
+@keyframes nodePop { from { opacity: 0; transform: scale(.6); } }
+
+/* Slide 2: garis tergambar lalu tahap menyala berurutan */
+.deck-stage.is-entering .ed-conn-line {
+  width: 34px; transform-origin: left; animation: drawLine .7s cubic-bezier(.65,0,.35,1) backwards;
+}
+.deck-stage.is-entering .ed-pipeline-conn:nth-child(2) .ed-conn-line { animation-delay: .8s; }
+.deck-stage.is-entering .ed-pipeline-conn:nth-child(4) .ed-conn-line { animation-delay: 1.5s; }
+@keyframes drawLine { from { transform: scaleX(0); } }
+.deck-stage.is-entering .ed-stage-card { animation: stageGlow 1.4s ease-out both; }
+.deck-stage.is-entering .ed-stage-card:nth-child(1) { animation-delay: .5s; }
+.deck-stage.is-entering .ed-stage-card:nth-child(3) { animation-delay: 1.2s; }
+.deck-stage.is-entering .ed-stage-card:nth-child(5) { animation-delay: 1.9s; }
+@keyframes stageGlow {
+  35% { box-shadow: 0 0 0 4px rgba(15,118,110,.22), 0 20px 44px -12px rgba(15,118,110,.4); border-color: var(--accent); }
+}
+.deck-shell .ed-stage-pill { animation: pillBeat 2.4s ease-in-out infinite; }
+@keyframes pillBeat { 50% { background: #CFEBE5; } }
+
+/* Slide 3: kartu peran menyebar seperti kipas */
+.deck-stage.is-entering .ed-role-card[data-reveal] {
+  transform-origin: 50% 120%;
+  animation: fanOut .95s cubic-bezier(.16,1,.3,1) backwards;
+  animation-delay: calc(var(--i) * 110ms + 150ms);
+}
+@keyframes fanOut {
+  from { opacity: 0; transform: translateX(calc((1.5 - var(--i)) * 150px)) translateY(70px) rotate(calc((var(--i) - 1.5) * 9deg)) scale(.86); }
+}
+.deck-shell .ed-role-card::before {
+  content: ''; position: absolute; inset: 0; opacity: 0; pointer-events: none;
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 0%), rgba(15,118,110,.12), transparent 70%);
+  transition: opacity .3s;
+}
+.deck-shell .ed-role-card:hover::before { opacity: 1; }
+.deck-shell .ed-role-card:hover { transform: translateY(-6px); }
+
+/* Titik navigasi: label muncul saat hover */
+.deck-dot { position: relative; }
+.deck-dot::after {
+  content: attr(data-label); position: absolute; right: 22px; top: 50%; translate: 6px -50%;
+  background: var(--ink); color: #fff; font: 600 .7rem var(--sans); padding: .3rem .6rem; border-radius: 6px;
+  white-space: nowrap; opacity: 0; pointer-events: none; transition: .2s var(--ease);
+}
+.deck-dot:hover::after { opacity: 1; translate: 0 -50%; }
+
+/* Hormati pengguna yang memilih mengurangi gerakan */
+@media (prefers-reduced-motion: reduce) {
+  .deck-shell *, .deck-shell *::before, .deck-shell *::after {
+    animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important;
+  }
+}
