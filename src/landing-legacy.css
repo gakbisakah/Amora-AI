@@ -1950,3 +1950,5 @@
 @media (prefers-reduced-motion: reduce) {
   .auth-seamless .auth-deco circle, .auth-seamless .auth-head, .auth-seamless .demo-chip { animation: none !important; }
 }
+
+.deck-shell .hero h1 { font-size: clamp(2.6rem, 5.4vw, 4.2rem); max-width: 13ch; }

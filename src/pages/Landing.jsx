@@ -243,26 +243,26 @@ export default function Landing() {
               <div>
                 <div className="live-pill" data-reveal style={{ '--i': 0 }}>
                   <span className="live-dot" aria-hidden="true" />
-                  <span>100% Lokal di Peramban · Nol Unggahan Berkas</span>
+                  <span>Bukti tersegel di perangkat Anda · Nol unggahan</span>
                 </div>
                 <h1 data-reveal style={{ '--i': 1 }}>
-                  Jembatan bukti digital yang <em>utuh</em> antara warga dan layanan hukum.
+                  Sebelum dihapus, <em>segel</em> dulu.
                 </h1>
                 <p className="lead" data-reveal style={{ '--i': 2 }}>
-                  Amora AI menyegel tangkapan layar, video, dan percakapan ancaman secara kriptografis langsung di perangkat Anda, menyusun paket kasus terenkripsi E2EE, serta menyediakan panduan pelaporan terstruktur untuk UPTD PPA, Komdigi, LBH, dan Unit Siber Polri.
+                  Amora AI mengunci tangkapan layar, video, dan percakapan ancaman langsung di perangkat Anda. Tak ada berkas yang diunggah, dan paket kasus terenkripsi siap diserahkan ke UPTD PPA, LBH, atau Unit Siber Polri.
                 </p>
                 <div className="row" data-reveal style={{ '--i': 3 }}>
                   <button type="button" onClick={() => openAuthSlide('login')} className="btn lg">
-                    Masuk Akun →
+                    Segel Bukti Pertama Saya →
                   </button>
                   <button type="button" onClick={() => openAuthSlide('register')} className="ghost lg">
                     Daftar Akun Baru
                   </button>
                 </div>
                 <div className="trust-strip" data-reveal style={{ '--i': 4 }}>
-                  <span>SHA-256 &amp; ECDSA P-256</span>
-                  <span>Segel Waktu OpenTimestamps</span>
-                  <span>Verifikator Terbuka Anti-Manipulasi</span>
+                  <span>Tak bisa diubah diam-diam</span>
+                  <span>Dapat diperiksa siapa saja</span>
+                  <span>Tanpa unggah berkas</span>
                 </div>
               </div>
 

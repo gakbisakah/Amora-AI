@@ -2856,3 +2856,24 @@ textarea:focus {
   background: linear-gradient(90deg, transparent 0%, #5EEAD4 45%, #FFFFFF 100%);
   animation: authBarSweep 1.25s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
+
+
+/* ── Amora Shield-A Verified Logo ── */
+.amora-logo { display: inline-flex; align-items: center; gap: .6em; text-decoration: none; }
+.amora-mark { width: var(--sz); height: var(--sz); flex: none; filter: drop-shadow(0 4px 10px rgba(15,118,110,.35)); }
+.amora-word {
+  font: 800 calc(var(--sz) * .56) / 1 'Plus Jakarta Sans', system-ui, sans-serif;
+  letter-spacing: -.035em; color: #0F2337; display: inline-flex; align-items: baseline; gap: .22em;
+}
+.amora-word em {
+  font: italic 500 calc(var(--sz) * .68) / 1 'Newsreader', Georgia, serif;
+  letter-spacing: 0; color: #0F766E;
+}
+.amora-logo.on-dark .amora-word { color: #fff; }
+.amora-logo.on-dark .amora-word em { color: #5EEAD4; }
+
+/* Animasi kecil: centang tergambar saat logo muncul / di-hover */
+.amora-mark .m-check { stroke-dasharray: 16; stroke-dashoffset: 16; animation: logoCheck .7s .4s cubic-bezier(.65,0,.35,1) forwards; }
+.amora-logo:hover .m-check { animation: logoCheck .7s cubic-bezier(.65,0,.35,1) forwards; stroke-dashoffset: 16; }
+@keyframes logoCheck { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .amora-mark .m-check { animation: none; stroke-dashoffset: 0; } }
