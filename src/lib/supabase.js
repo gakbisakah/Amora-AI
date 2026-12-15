@@ -24,7 +24,7 @@ function fetchWithTimeout(input, init = {}) {
   })
 }
 
-// Konfigurasi URL diambil dari config.json; secret/anon key hanya dari .env
+// Konfigurasi Supabase client
 export const supabase =
   url && key
     ? createClient(url, key, {
