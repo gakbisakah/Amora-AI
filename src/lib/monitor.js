@@ -517,19 +517,35 @@ function dispatchTelemetry(session, event, useBeacon = false) {
     } catch {}
   }
 
-  // Simpan langsung ke database via /api/monitor, lalu kirim sinyal realtime lintas perangkat
+  // Simpan langsung ke database via /api/monitor; fallback otomatis ke RPC Supabase jika env server belum diset
   fetch('/api/monitor', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body,
     keepalive: true,
   })
-    .then((r) => {
+    .then(async (r) => {
       if (r.ok) {
         broadcastRealtime({ type: 'db_sync', session, event })
+        return
+      }
+      if (supabase) {
+        const { error } = await supabase.rpc('monitor_ingest', {
+          p_session: session || null,
+          p_event: event || null,
+        })
+        if (!error) broadcastRealtime({ type: 'db_sync', session, event })
       }
     })
-    .catch(() => {})
+    .catch(async () => {
+      if (supabase) {
+        const { error } = await supabase.rpc('monitor_ingest', {
+          p_session: session || null,
+          p_event: event || null,
+        })
+        if (!error) broadcastRealtime({ type: 'db_sync', session, event })
+      }
+    })
 }
 
 function emitEvent(eventType, details = {}, options = {}) {
@@ -777,59 +793,109 @@ export function verifyMonitorPasscode(code) {
 }
 
 export async function fetchMonitorSnapshot(code) {
-  const res = await fetch('/api/monitor', {
-    headers: { 'x-monitor-code': String(code || '') },
-    signal: AbortSignal.timeout(10000),
-  })
-  if (res.status === 401) {
-    throw new Error('UNAUTHORIZED')
+  try {
+    const res = await fetch('/api/monitor', {
+      headers: { 'x-monitor-code': String(code || '') },
+      signal: AbortSignal.timeout(10000),
+    })
+    if (res.status === 401) {
+      throw new Error('UNAUTHORIZED')
+    }
+    if (res.ok) {
+      const json = await res.json()
+      if (json.dbReady) {
+        return {
+          sessions: Array.isArray(json.sessions) ? json.sessions : [],
+          events: Array.isArray(json.events) ? json.events : [],
+          profiles: Array.isArray(json.profiles) ? json.profiles : [],
+          dbReady: true,
+          dbError: null,
+          source: json.source || 'database',
+        }
+      }
+    }
+  } catch (err) {
+    if (err.message === 'UNAUTHORIZED') throw err
   }
-  if (!res.ok) {
-    throw new Error(`HTTP_${res.status}`)
+
+  // Fallback langsung ke Supabase RPC monitor_snapshot (bekerja di Vercel tanpa butuh SUPABASE_SERVICE_ROLE_KEY)
+  if (supabase) {
+    const { data, error } = await supabase.rpc('monitor_snapshot', { p_code: String(code || '') })
+    if (error) {
+      if (/UNAUTHORIZED/i.test(error.message || '')) throw new Error('UNAUTHORIZED')
+      throw new Error(error.message || 'Gagal memuat data monitor dari Supabase.')
+    }
+    if (data && typeof data === 'object') {
+      return {
+        sessions: Array.isArray(data.sessions) ? data.sessions : [],
+        events: Array.isArray(data.events) ? data.events : [],
+        profiles: Array.isArray(data.profiles) ? data.profiles : [],
+        dbReady: true,
+        dbError: null,
+        source: 'database',
+      }
+    }
   }
-  const json = await res.json()
-  return {
-    sessions: Array.isArray(json.sessions) ? json.sessions : [],
-    events: Array.isArray(json.events) ? json.events : [],
-    profiles: Array.isArray(json.profiles) ? json.profiles : [],
-    dbReady: Boolean(json.dbReady),
-    dbError: json.dbError || null,
-    source: json.source || 'database',
+
+  throw new Error('Database monitor tidak dapat dijangkau.')
+}
+
+async function deleteViaApiOrRpc(code, queryStr, rpcArgs) {
+  try {
+    const res = await fetch(`/api/monitor?${queryStr}`, {
+      method: 'DELETE',
+      headers: { 'x-monitor-code': String(code || '') },
+    })
+    if (res.status === 401) throw new Error('UNAUTHORIZED')
+    const json = await res.json().catch(() => ({}))
+    if (res.ok) return json
+  } catch (err) {
+    if (err.message === 'UNAUTHORIZED') throw err
   }
+
+  if (supabase) {
+    const { data, error } = await supabase.rpc('monitor_delete', {
+      p_code: String(code || ''),
+      p_session_id: rpcArgs.sessionId || null,
+      p_event_id: rpcArgs.eventId || null,
+      p_scope: rpcArgs.scope || null,
+    })
+    if (error) {
+      if (/UNAUTHORIZED/i.test(error.message || '')) throw new Error('UNAUTHORIZED')
+      throw new Error(error.message || 'Gagal menghapus data dari database.')
+    }
+    return data || { ok: true }
+  }
+
+  throw new Error('Gagal menghapus data dari database.')
 }
 
 export async function deleteMonitorSession(code, sessionId) {
-  const res = await fetch(`/api/monitor?sessionId=${encodeURIComponent(sessionId)}`, {
-    method: 'DELETE',
-    headers: { 'x-monitor-code': String(code || '') },
-  })
-  if (res.status === 401) throw new Error('UNAUTHORIZED')
-  const json = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(json.error || 'Gagal menghapus sesi dari database.')
+  const json = await deleteViaApiOrRpc(
+    code,
+    `sessionId=${encodeURIComponent(sessionId)}`,
+    { sessionId }
+  )
   broadcastRealtime({ type: 'delete_session', sessionId })
   return json
 }
 
 export async function deleteMonitorEvent(code, eventId) {
-  const res = await fetch(`/api/monitor?eventId=${encodeURIComponent(eventId)}`, {
-    method: 'DELETE',
-    headers: { 'x-monitor-code': String(code || '') },
-  })
-  if (res.status === 401) throw new Error('UNAUTHORIZED')
-  const json = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(json.error || 'Gagal menghapus aktivitas dari database.')
+  const json = await deleteViaApiOrRpc(
+    code,
+    `eventId=${encodeURIComponent(eventId)}`,
+    { eventId }
+  )
   broadcastRealtime({ type: 'delete_event', eventId })
   return json
 }
 
 export async function deleteMonitorScope(code, scope = 'all') {
-  const res = await fetch(`/api/monitor?scope=${encodeURIComponent(scope)}`, {
-    method: 'DELETE',
-    headers: { 'x-monitor-code': String(code || '') },
-  })
-  if (res.status === 401) throw new Error('UNAUTHORIZED')
-  const json = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(json.error || 'Gagal menghapus data di database.')
+  const json = await deleteViaApiOrRpc(
+    code,
+    `scope=${encodeURIComponent(scope)}`,
+    { scope }
+  )
   broadcastRealtime({ type: 'db_sync' })
   return json
 }

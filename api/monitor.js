@@ -3,6 +3,7 @@
 // Proteksi baca & hapus dengan kode akses monitor (default: 0606).
 
 const MONITOR_PASSCODE = process.env.MONITOR_PASSCODE || '0606'
+const FALLBACK_SUPABASE_URL = 'https://rhupmtpoumuyqcaepwti.supabase.co'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 function toProfileUuid(val) {
@@ -109,22 +110,35 @@ function extractVercelGeo(req) {
 }
 
 function getSupabaseConfig() {
-  const url = (process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || '').replace(/\/+$/, '')
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || ''
-  return url && serviceKey ? { url, serviceKey } : null
+  const url = (
+    process.env.SUPABASE_URL ||
+    process.env.VITE_SUPABASE_URL ||
+    FALLBACK_SUPABASE_URL
+  ).replace(/\/+$/, '')
+  const apiKey =
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY ||
+    ''
+  const isServiceRole = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY)
+  return url && apiKey ? { url, apiKey, isServiceRole } : null
 }
 
 async function supabaseRest(path, options = {}) {
   const cfg = getSupabaseConfig()
   if (!cfg) {
-    return { ok: false, status: 503, error: 'SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum dikonfigurasi.' }
+    return {
+      ok: false,
+      status: 503,
+      error: 'Kunci Supabase belum dikonfigurasi di environment server.',
+    }
   }
   try {
     const res = await fetch(`${cfg.url}/rest/v1/${path}`, {
       method: options.method || 'GET',
       headers: {
-        apikey: cfg.serviceKey,
-        Authorization: `Bearer ${cfg.serviceKey}`,
+        apikey: cfg.apiKey,
+        Authorization: `Bearer ${cfg.apiKey}`,
         'Content-Type': 'application/json',
         ...(options.prefer ? { Prefer: options.prefer } : {}),
       },
@@ -273,68 +287,65 @@ export default async function handler(req, res) {
       }
     }
 
-    // Simpan sesi dulu (karena monitor_events punya FK session_id -> monitor_sessions)
+    // Gunakan RPC monitor_ingest (bekerja baik dengan service_role maupun anon_key di Vercel)
+    const rpcRes = await supabaseRest('rpc/monitor_ingest', {
+      method: 'POST',
+      body: {
+        p_session: sessionRecord,
+        p_event: eventRecord,
+      },
+    })
+
+    if (rpcRes.ok) {
+      return res.status(200).json({
+        ok: true,
+        stored: 'database',
+        ip: serverGeo.ip || null,
+      })
+    }
+
+    // Fallback REST langsung jika service_role aktif dan RPC belum ada
     let savedSession = true
     let savedEvent = true
-    let dbError = null
+    let dbError = rpcRes.error || null
+    const cfg = getSupabaseConfig()
 
-    if (sessionRecord) {
-      // Ambil sesi eksisting di DB agar features_used, pages_visited, dan max_scroll tidak tertimpa saat reload
-      const existingRes = await supabaseRest(
-        `monitor_sessions?session_id=eq.${encodeURIComponent(sessionRecord.session_id)}&select=features_used,pages_visited,max_scroll_percent,scroll_count,pageview_count,event_count,started_at,user_id,user_email,user_name,user_role,account_type,profile_id,login_method&limit=1`
-      )
-      const prev = existingRes.ok && Array.isArray(existingRes.data) && existingRes.data[0] ? existingRes.data[0] : null
-      if (prev) {
-        sessionRecord.features_used = Array.from(
-          new Set([...(Array.isArray(prev.features_used) ? prev.features_used : []), ...sessionRecord.features_used])
-        ).slice(0, 80)
-        sessionRecord.pages_visited = Array.from(
-          new Set([...(Array.isArray(prev.pages_visited) ? prev.pages_visited : []), ...sessionRecord.pages_visited])
-        ).slice(0, 80)
-        sessionRecord.max_scroll_percent = Math.max(prev.max_scroll_percent || 0, sessionRecord.max_scroll_percent || 0)
-        sessionRecord.scroll_count = Math.max(prev.scroll_count || 0, sessionRecord.scroll_count || 0)
-        sessionRecord.pageview_count = Math.max(prev.pageview_count || 1, sessionRecord.pageview_count || 1)
-        sessionRecord.event_count = Math.max(prev.event_count || 1, sessionRecord.event_count || 1)
-        if (prev.started_at) sessionRecord.started_at = prev.started_at
-        if (!sessionRecord.user_email && prev.user_email && eventRecord?.event_type !== 'logout') {
-          sessionRecord.user_id = prev.user_id
-          sessionRecord.profile_id = prev.profile_id
-          sessionRecord.user_email = prev.user_email
-          sessionRecord.user_name = prev.user_name
-          sessionRecord.user_role = prev.user_role
-          sessionRecord.account_type = prev.account_type
-          sessionRecord.login_method = prev.login_method
+    if (cfg?.isServiceRole) {
+      if (sessionRecord) {
+        const rSess = await supabaseRest('monitor_sessions?on_conflict=session_id', {
+          method: 'POST',
+          prefer: 'resolution=merge-duplicates,return=minimal',
+          body: sessionRecord,
+        })
+        if (!rSess.ok) {
+          savedSession = false
+          dbError = rSess.error
         }
       }
-
-      const rSess = await supabaseRest('monitor_sessions?on_conflict=session_id', {
-        method: 'POST',
-        prefer: 'resolution=merge-duplicates,return=minimal',
-        body: sessionRecord,
-      })
-      if (!rSess.ok) {
-        savedSession = false
-        dbError = rSess.error
+      if (eventRecord && savedSession) {
+        const rEvt = await supabaseRest('monitor_events', {
+          method: 'POST',
+          prefer: 'return=minimal',
+          body: eventRecord,
+        })
+        if (!rEvt.ok) {
+          savedEvent = false
+          dbError = rEvt.error
+        }
       }
+      return res.status(savedSession && savedEvent ? 200 : 503).json({
+        ok: Boolean(savedSession && savedEvent),
+        stored: 'database',
+        ip: serverGeo.ip || null,
+        ...(dbError ? { error: dbError } : {}),
+      })
     }
 
-    if (eventRecord && savedSession) {
-      const rEvt = await supabaseRest('monitor_events', {
-        method: 'POST',
-        prefer: 'return=minimal',
-        body: eventRecord,
-      })
-      if (!rEvt.ok) {
-        savedEvent = false
-        dbError = rEvt.error
-      }
-    }
-
-    return res.status(savedSession && savedEvent ? 200 : 503).json({
-      ok: Boolean(savedSession && savedEvent),
+    return res.status(503).json({
+      ok: false,
       stored: 'database',
       ip: serverGeo.ip || null,
-      ...(dbError ? { error: dbError } : {}),
+      error: dbError || 'Gagal menyimpan data monitor ke database.',
     })
   }
 
@@ -348,6 +359,25 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, verified: true })
     }
 
+    // Coba RPC monitor_snapshot dulu (bekerja dengan anon_key maupun service_role)
+    const rpcSnap = await supabaseRest('rpc/monitor_snapshot', {
+      method: 'POST',
+      body: { p_code: MONITOR_PASSCODE },
+    })
+    if (rpcSnap.ok && rpcSnap.data && typeof rpcSnap.data === 'object') {
+      return res.status(200).json({
+        ok: true,
+        dbReady: true,
+        source: 'database',
+        dbError: null,
+        sessions: Array.isArray(rpcSnap.data.sessions) ? rpcSnap.data.sessions : [],
+        events: Array.isArray(rpcSnap.data.events) ? rpcSnap.data.events : [],
+        profiles: Array.isArray(rpcSnap.data.profiles) ? rpcSnap.data.profiles : [],
+        serverTime: rpcSnap.data.serverTime || new Date().toISOString(),
+      })
+    }
+
+    // Fallback REST langsung jika service_role tersedia
     const [sessRes, evtRes, profRes] = await Promise.all([
       supabaseRest('monitor_sessions?select=*,profile:profiles(id,name,role,created_at)&order=last_seen_at.desc&limit=250'),
       supabaseRest('monitor_events?select=*,profile:profiles(id,name,role)&order=created_at.desc&limit=500'),
@@ -363,7 +393,7 @@ export default async function handler(req, res) {
       ok: true,
       dbReady,
       source: 'database',
-      dbError: dbReady ? null : sessRes.error || evtRes.error || 'Tabel monitor_sessions / monitor_events belum dibuat di database.',
+      dbError: dbReady ? null : rpcSnap.error || sessRes.error || evtRes.error || 'Database monitor belum siap.',
       sessions,
       events,
       profiles,
@@ -376,7 +406,20 @@ export default async function handler(req, res) {
     const eventId = (params.get('eventId') || '').trim()
     const scope = (params.get('scope') || '').trim().toLowerCase()
 
-    // Hapus satu event spesifik dari database
+    const rpcDel = await supabaseRest('rpc/monitor_delete', {
+      method: 'POST',
+      body: {
+        p_code: MONITOR_PASSCODE,
+        p_session_id: sessionId || null,
+        p_event_id: eventId || null,
+        p_scope: scope || null,
+      },
+    })
+    if (rpcDel.ok) {
+      return res.status(200).json(rpcDel.data || { ok: true })
+    }
+
+    // Fallback REST langsung jika service_role tersedia
     if (eventId) {
       const delEvt = await supabaseRest(`monitor_events?id=eq.${encodeURIComponent(eventId)}`, {
         method: 'DELETE',
@@ -388,7 +431,6 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, deleted: 'event', eventId })
     }
 
-    // Hapus satu sesi beserta seluruh event-nya dari database
     if (sessionId) {
       await supabaseRest(`monitor_events?session_id=eq.${encodeURIComponent(sessionId)}`, {
         method: 'DELETE',
@@ -404,7 +446,6 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, deleted: 'session', sessionId })
     }
 
-    // Hapus semua Riwayat Login saja
     if (scope === 'logins') {
       const delLogins = await supabaseRest(
         'monitor_events?event_type=in.(login,login_failed,logout,register)',
@@ -416,7 +457,6 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, deleted: 'logins' })
     }
 
-    // Hapus semua Stream Aktivitas (monitor_events) saja
     if (scope === 'events' || scope === 'stream') {
       const delEvts = await supabaseRest('monitor_events?id=neq.__none__', {
         method: 'DELETE',
@@ -428,7 +468,6 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, deleted: 'events' })
     }
 
-    // Hapus data analitik (fitur, halaman, scroll)
     if (scope === 'analytics') {
       const delAnalytics = await supabaseRest(
         'monitor_events?event_type=in.(page_view,feature_use,scroll)',
@@ -440,7 +479,6 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, deleted: 'analytics' })
     }
 
-    // Hapus SEMUA data monitor (sessions + events) dari database
     const delAllEvents = await supabaseRest('monitor_events?id=neq.__none__', {
       method: 'DELETE',
       prefer: 'return=minimal',
@@ -452,7 +490,7 @@ export default async function handler(req, res) {
     if (!delAllEvents.ok || !delAllSessions.ok) {
       return res.status(503).json({
         ok: false,
-        error: delAllEvents.error || delAllSessions.error || 'Gagal membersihkan data di database.',
+        error: rpcDel.error || delAllEvents.error || delAllSessions.error || 'Gagal membersihkan data di database.',
       })
     }
     return res.status(200).json({ ok: true, deleted: scope || 'all', cleared: true })
