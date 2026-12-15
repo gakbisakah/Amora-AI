@@ -43,6 +43,21 @@ export function resolveFeatureName(pathname = '/') {
   return clean === '/monitor' ? 'Monitor' : `Halaman ${clean}`
 }
 
+const BOT_UA_RE =
+  /(bot|crawler|spider|slurp|headlesschrome|lighthouse|pagespeed|gtmetrix|pingdom|uptimerobot|vercel|playwright|puppeteer|selenium|phantomjs|facebookexternalhit|twitterbot|whatsapp|telegrambot|discordbot|slackbot|linkedinbot|preview|curl|wget|python-requests|go-http-client|axios|node-fetch)/i
+
+export function isAutomatedBrowser() {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return true
+  if (navigator.webdriver) return true
+  const ua = String(navigator.userAgent || '')
+  if (!ua || BOT_UA_RE.test(ua)) return true
+  // Headless Chromium (mis. Vercel Screenshot Bot) sering punya screen 800x600 tapi viewport lebih lebar dari layar fisik
+  const sw = window.screen?.width || 0
+  const iw = window.innerWidth || 0
+  if (sw > 0 && iw > sw + 50) return true
+  return false
+}
+
 export function isMonitorRoute(pathname) {
   const p = pathname ?? (typeof window !== 'undefined' ? window.location.pathname : '')
   return /^\/monitor(\/|$)/.test(String(p || ''))
@@ -176,31 +191,9 @@ export function parseUserAgent(ua = '', hints = null) {
   return { deviceName, deviceType, os, browser }
 }
 
-export async function collectDeviceInfo() {
-  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
-    return {
-      deviceName: 'Server / Unknown',
-      deviceType: 'Desktop',
-      os: 'Unknown',
-      browser: 'Unknown',
-    }
-  }
-
-  let hints = null
-  try {
-    if (navigator.userAgentData?.getHighEntropyValues) {
-      hints = await navigator.userAgentData.getHighEntropyValues([
-        'model',
-        'platformVersion',
-        'architecture',
-        'bitness',
-      ])
-    }
-  } catch {}
-
-  const parsed = parseUserAgent(navigator.userAgent, hints)
+function collectSyncDeviceMetrics(parsed) {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return parsed
   const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection
-
   return {
     ...parsed,
     screen: `${window.screen?.width || 0}×${window.screen?.height || 0}`,
@@ -225,8 +218,36 @@ export async function collectDeviceInfo() {
         ? 'Dark'
         : 'Light',
     platform: navigator.platform || null,
-    architecture: hints?.architecture || null,
     userAgent: String(navigator.userAgent || '').slice(0, 260),
+  }
+}
+
+export async function collectDeviceInfo() {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') {
+    return {
+      deviceName: 'Server / Unknown',
+      deviceType: 'Desktop',
+      os: 'Unknown',
+      browser: 'Unknown',
+    }
+  }
+
+  let hints = null
+  try {
+    if (navigator.userAgentData?.getHighEntropyValues) {
+      hints = await navigator.userAgentData.getHighEntropyValues([
+        'model',
+        'platformVersion',
+        'architecture',
+        'bitness',
+      ])
+    }
+  } catch {}
+
+  const parsed = parseUserAgent(navigator.userAgent, hints)
+  return {
+    ...collectSyncDeviceMetrics(parsed),
+    architecture: hints?.architecture || null,
   }
 }
 
@@ -463,7 +484,7 @@ function buildBaseSession() {
     event_count: 0,
     features_used: [],
     pages_visited: [],
-    device: parseUserAgent(typeof navigator !== 'undefined' ? navigator.userAgent : ''),
+    device: collectSyncDeviceMetrics(parseUserAgent(typeof navigator !== 'undefined' ? navigator.userAgent : '')),
     location: {
       timezone: (() => {
         try {
@@ -482,7 +503,7 @@ function buildBaseSession() {
 }
 
 export async function initMonitorSession() {
-  if (typeof window === 'undefined' || isMonitorRoute()) return null
+  if (typeof window === 'undefined' || isMonitorRoute() || isAutomatedBrowser()) return null
   if (!activeSession) activeSession = buildBaseSession()
   if (initPromise) return initPromise
 
@@ -504,7 +525,7 @@ export async function initMonitorSession() {
 }
 
 function dispatchTelemetry(session, event, useBeacon = false) {
-  if (typeof window === 'undefined') return
+  if (typeof window === 'undefined' || isAutomatedBrowser()) return
   const payload = { session, event }
   const body = JSON.stringify(payload)
 

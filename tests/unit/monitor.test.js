@@ -161,6 +161,29 @@ describe('/api/monitor database-only endpoint', () => {
     expect(delRes.statusCode).toBe(401)
   })
 
+  it('ignores automated headless/preview bots on POST', async () => {
+    const botRes = createMockRes()
+    await monitorApi(
+      {
+        method: 'POST',
+        url: '/api/monitor',
+        headers: {
+          'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/130.0.0.0 Safari/537.36',
+        },
+        body: {
+          session: {
+            session_id: 'ses-bot-1',
+            device: { screen: '800×600', viewport: '1280×800' },
+          },
+        },
+      },
+      botRes
+    )
+    expect(botRes.statusCode).toBe(200)
+    expect(botRes.body.ignored).toBe('bot')
+    expect(dbSessions).toHaveLength(0)
+  })
+
   it('stores directly to database, reads back, and supports single & bulk delete', async () => {
     const postRes = createMockRes()
     await monitorApi(

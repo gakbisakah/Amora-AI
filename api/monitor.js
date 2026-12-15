@@ -5,6 +5,19 @@
 const MONITOR_PASSCODE = process.env.MONITOR_PASSCODE || '0606'
 const FALLBACK_SUPABASE_URL = 'https://rhupmtpoumuyqcaepwti.supabase.co'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const BOT_UA_RE =
+  /(bot|crawler|spider|slurp|headlesschrome|lighthouse|pagespeed|gtmetrix|pingdom|uptimerobot|vercel|playwright|puppeteer|selenium|phantomjs|facebookexternalhit|twitterbot|whatsapp|telegrambot|discordbot|slackbot|linkedinbot|preview|curl|wget|python-requests|go-http-client|axios|node-fetch)/i
+
+function isAutomatedRequest(req, body) {
+  const ua = getHeader(req, 'user-agent') || body?.session?.device?.userAgent || ''
+  if (BOT_UA_RE.test(ua)) return true
+  const screen = String(body?.session?.device?.screen || '')
+  const viewport = String(body?.session?.device?.viewport || '')
+  const sw = Number(screen.split('×')[0]) || 0
+  const iw = Number(viewport.split('×')[0]) || 0
+  if (sw > 0 && iw > sw + 50) return true
+  return false
+}
 
 function toProfileUuid(val) {
   const s = String(val || '').trim()
@@ -206,6 +219,10 @@ export default async function handler(req, res) {
   // Ingest telemetri pengunjung langsung ke database Supabase
   if (method === 'POST') {
     const body = req.body && typeof req.body === 'object' ? req.body : {}
+    // Abaikan bot/crawler otomatis (mis. Vercel Screenshot Bot, HeadlessChrome, Googlebot)
+    if (isAutomatedRequest(req, body)) {
+      return res.status(200).json({ ok: true, ignored: 'bot' })
+    }
     const serverGeo = extractVercelGeo(req)
     const serverDevice = parseServerUserAgent(getHeader(req, 'user-agent'))
     const nowIso = new Date().toISOString()
