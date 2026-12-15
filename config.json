@@ -92,7 +92,9 @@
       "casePackages": "case_packages",
       "custodyLog": "custody_log",
       "legalCorpus": "legal_corpus",
-      "consentLog": "consent_log"
+      "consentLog": "consent_log",
+      "monitorSessions": "monitor_sessions",
+      "monitorEvents": "monitor_events"
     },
     "realtime": {
       "enabled": false

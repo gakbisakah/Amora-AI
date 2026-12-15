@@ -35,7 +35,7 @@ function localApiMiddleware() {
             },
           }
 
-          const { default: handler } = await import('./api/monitor.js')
+          const { default: handler } = await server.ssrLoadModule('/api/monitor.js')
           await handler(req, resWrap)
         } catch (err) {
           res.statusCode = 500

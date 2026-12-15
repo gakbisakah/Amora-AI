@@ -6,13 +6,8 @@ export const MONITOR_UNLOCK_KEY = 'amora_monitor_unlocked_v1'
 const VISITOR_ID_KEY = 'amora_monitor_visitor_id_v1'
 const SESSION_ID_KEY = 'amora_monitor_session_id_v1'
 const GEO_CACHE_KEY = 'amora_monitor_geo_cache_v1'
-const LOCAL_SESSIONS_KEY = 'amora_monitor_sessions_v1'
-const LOCAL_EVENTS_KEY = 'amora_monitor_events_v1'
-const BROADCAST_NAME = 'amora_monitor_channel_v1'
+const SIGNAL_CHANNEL = 'amora_monitor_db_signal_v1'
 const SUPABASE_CHANNEL = 'amora-monitor-live'
-
-const MAX_LOCAL_SESSIONS = 150
-const MAX_LOCAL_EVENTS = 350
 
 export const DEMO_EMAILS = new Set([
   'korban@amora.id',
@@ -387,65 +382,19 @@ export async function collectLocationInfo() {
   return loc
 }
 
-// ---------- Local Storage & Broadcast Helpers ----------
+// ---------- Cross-Device & Same-Device Realtime Signal (Database-Only Sync) ----------
 
-function readLocalArray(key) {
-  try {
-    const raw = localStorage.getItem(key)
-    const parsed = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
-}
-
-function writeLocalArray(key, arr) {
-  try {
-    localStorage.setItem(key, JSON.stringify(arr))
-  } catch {}
-}
-
-function saveLocalTelemetry(session, event) {
-  if (session?.session_id) {
-    const list = readLocalArray(LOCAL_SESSIONS_KEY)
-    const idx = list.findIndex((s) => s.session_id === session.session_id)
-    if (idx >= 0) {
-      const prev = list[idx]
-      list[idx] = {
-        ...prev,
-        ...session,
-        max_scroll_percent: Math.max(prev.max_scroll_percent || 0, session.max_scroll_percent || 0),
-        scroll_count: Math.max(prev.scroll_count || 0, session.scroll_count || 0),
-        features_used: Array.from(new Set([...(prev.features_used || []), ...(session.features_used || [])])).slice(0, 50),
-        pages_visited: Array.from(new Set([...(prev.pages_visited || []), ...(session.pages_visited || [])])).slice(0, 50),
-      }
-    } else {
-      list.unshift(session)
-    }
-    list.sort((a, b) => new Date(b.last_seen_at || 0).getTime() - new Date(a.last_seen_at || 0).getTime())
-    writeLocalArray(LOCAL_SESSIONS_KEY, list.slice(0, MAX_LOCAL_SESSIONS))
-  }
-
-  if (event?.id) {
-    const events = readLocalArray(LOCAL_EVENTS_KEY)
-    if (!events.some((e) => e.id === event.id)) {
-      events.unshift(event)
-      writeLocalArray(LOCAL_EVENTS_KEY, events.slice(0, MAX_LOCAL_EVENTS))
-    }
-  }
-}
-
-let bcInstance = null
-function getBroadcastChannel() {
+let signalBc = null
+function getSignalChannel() {
   if (typeof BroadcastChannel === 'undefined') return null
-  if (!bcInstance) {
+  if (!signalBc) {
     try {
-      bcInstance = new BroadcastChannel(BROADCAST_NAME)
+      signalBc = new BroadcastChannel(SIGNAL_CHANNEL)
     } catch {
       return null
     }
   }
-  return bcInstance
+  return signalBc
 }
 
 let supabaseLiveChannel = null
@@ -464,13 +413,15 @@ function ensureSupabaseBroadcast() {
 }
 
 function broadcastRealtime(payload) {
-  const bc = getBroadcastChannel()
+  // Sinyal ringan antar-tab di perangkat yang sama agar langsung muat ulang dari DB
+  const bc = getSignalChannel()
   if (bc) {
     try {
       bc.postMessage(payload)
     } catch {}
   }
 
+  // Sinyal realtime lintas perangkat berbeda via Supabase Realtime
   const ch = ensureSupabaseBroadcast()
   if (ch && supabaseLiveSubscribed) {
     try {
@@ -555,24 +506,30 @@ export async function initMonitorSession() {
 function dispatchTelemetry(session, event, useBeacon = false) {
   if (typeof window === 'undefined') return
   const payload = { session, event }
-  saveLocalTelemetry(session, event)
-  broadcastRealtime({ type: 'telemetry', ...payload })
-
   const body = JSON.stringify(payload)
+
   if (useBeacon && typeof navigator !== 'undefined' && navigator.sendBeacon) {
     try {
       const blob = new Blob([body], { type: 'application/json' })
       navigator.sendBeacon('/api/monitor', blob)
+      broadcastRealtime({ type: 'db_sync' })
       return
     } catch {}
   }
 
+  // Simpan langsung ke database via /api/monitor, lalu kirim sinyal realtime lintas perangkat
   fetch('/api/monitor', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body,
     keepalive: true,
-  }).catch(() => {})
+  })
+    .then((r) => {
+      if (r.ok) {
+        broadcastRealtime({ type: 'db_sync', session, event })
+      }
+    })
+    .catch(() => {})
 }
 
 function emitEvent(eventType, details = {}, options = {}) {
@@ -645,15 +602,23 @@ export function setMonitorUser(user, extra = {}) {
   const isDemo = Boolean(extra.isDemo || isDemoAccountEmail(email))
   const accountType = isDemo ? 'demo' : isGuest ? 'guest' : 'registered'
 
+  const path = window.location.pathname || '/'
+  const feature = resolveFeatureName(path)
   activeSession.user_id = user.id || null
   activeSession.user_email = email || null
   activeSession.user_name =
     user.user_metadata?.name || extra.name || (email ? email.split('@')[0] : 'Pengguna')
   activeSession.user_role = extra.role || user.user_metadata?.role || 'korban'
   activeSession.account_type = accountType
+  activeSession.current_path = path
+  activeSession.current_feature = feature
+  if (feature && !activeSession.features_used.includes(feature)) {
+    activeSession.features_used = [...activeSession.features_used, feature].slice(0, 50)
+  }
   if (extra.method) activeSession.login_method = extra.method
   activeSession.last_seen_at = new Date().toISOString()
 
+  initMonitorSession()
   dispatchTelemetry({ ...activeSession }, null)
 }
 
@@ -755,7 +720,7 @@ export function trackScroll(pathname, percent) {
   activeSession.max_scroll_percent = Math.max(activeSession.max_scroll_percent || 0, clamped)
   activeSession.scroll_count = (activeSession.scroll_count || 0) + 1
 
-  const milestones = [25, 50, 75, 90, 100]
+  const milestones = [15, 25, 50, 75, 90, 100]
   const reached = scrollMilestonesByPath.get(pathname) || new Set()
   const hit = milestones.filter((m) => clamped >= m && !reached.has(m))
 
@@ -812,75 +777,74 @@ export function verifyMonitorPasscode(code) {
 }
 
 export async function fetchMonitorSnapshot(code) {
-  const localSessions = readLocalArray(LOCAL_SESSIONS_KEY)
-  const localEvents = readLocalArray(LOCAL_EVENTS_KEY)
-
-  let serverSessions = []
-  let serverEvents = []
-  let source = 'local'
-
-  try {
-    const res = await fetch('/api/monitor', {
-      headers: { 'x-monitor-code': String(code || '') },
-      signal: AbortSignal.timeout(8000),
-    })
-    if (res.status === 401) {
-      throw new Error('UNAUTHORIZED')
-    }
-    if (res.ok) {
-      const json = await res.json()
-      serverSessions = Array.isArray(json.sessions) ? json.sessions : []
-      serverEvents = Array.isArray(json.events) ? json.events : []
-      source = json.source || 'server'
-    }
-  } catch (err) {
-    if (err.message === 'UNAUTHORIZED') throw err
+  const res = await fetch('/api/monitor', {
+    headers: { 'x-monitor-code': String(code || '') },
+    signal: AbortSignal.timeout(10000),
+  })
+  if (res.status === 401) {
+    throw new Error('UNAUTHORIZED')
   }
-
-  const sessionMap = new Map()
-  for (const s of localSessions) sessionMap.set(s.session_id, s)
-  for (const s of serverSessions) {
-    const prev = sessionMap.get(s.session_id)
-    if (!prev || new Date(s.last_seen_at || 0).getTime() >= new Date(prev.last_seen_at || 0).getTime()) {
-      sessionMap.set(s.session_id, s)
-    }
+  if (!res.ok) {
+    throw new Error(`HTTP_${res.status}`)
   }
-
-  const eventMap = new Map()
-  for (const e of localEvents) eventMap.set(e.id, e)
-  for (const e of serverEvents) {
-    if (!eventMap.has(e.id)) eventMap.set(e.id, e)
+  const json = await res.json()
+  return {
+    sessions: Array.isArray(json.sessions) ? json.sessions : [],
+    events: Array.isArray(json.events) ? json.events : [],
+    profiles: Array.isArray(json.profiles) ? json.profiles : [],
+    dbReady: Boolean(json.dbReady),
+    dbError: json.dbError || null,
+    source: json.source || 'database',
   }
+}
 
-  const sessions = Array.from(sessionMap.values()).sort(
-    (a, b) => new Date(b.last_seen_at || 0).getTime() - new Date(a.last_seen_at || 0).getTime()
-  )
-  const events = Array.from(eventMap.values())
-    .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime())
-    .slice(0, 400)
+export async function deleteMonitorSession(code, sessionId) {
+  const res = await fetch(`/api/monitor?sessionId=${encodeURIComponent(sessionId)}`, {
+    method: 'DELETE',
+    headers: { 'x-monitor-code': String(code || '') },
+  })
+  if (res.status === 401) throw new Error('UNAUTHORIZED')
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(json.error || 'Gagal menghapus sesi dari database.')
+  broadcastRealtime({ type: 'delete_session', sessionId })
+  return json
+}
 
-  return { sessions, events, source }
+export async function deleteMonitorEvent(code, eventId) {
+  const res = await fetch(`/api/monitor?eventId=${encodeURIComponent(eventId)}`, {
+    method: 'DELETE',
+    headers: { 'x-monitor-code': String(code || '') },
+  })
+  if (res.status === 401) throw new Error('UNAUTHORIZED')
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(json.error || 'Gagal menghapus aktivitas dari database.')
+  broadcastRealtime({ type: 'delete_event', eventId })
+  return json
+}
+
+export async function deleteMonitorScope(code, scope = 'all') {
+  const res = await fetch(`/api/monitor?scope=${encodeURIComponent(scope)}`, {
+    method: 'DELETE',
+    headers: { 'x-monitor-code': String(code || '') },
+  })
+  if (res.status === 401) throw new Error('UNAUTHORIZED')
+  const json = await res.json().catch(() => ({}))
+  if (!res.ok) throw new Error(json.error || 'Gagal menghapus data di database.')
+  broadcastRealtime({ type: 'db_sync' })
+  return json
 }
 
 export async function clearMonitorLogs(code) {
-  writeLocalArray(LOCAL_SESSIONS_KEY, [])
-  writeLocalArray(LOCAL_EVENTS_KEY, [])
-  broadcastRealtime({ type: 'clear' })
-  try {
-    await fetch('/api/monitor', {
-      method: 'DELETE',
-      headers: { 'x-monitor-code': String(code || '') },
-    })
-  } catch {}
+  return deleteMonitorScope(code, 'all')
 }
 
 export function subscribeMonitorRealtime(onMessage) {
   const cleanups = []
 
-  // 1. Cross-tab BroadcastChannel
+  // Sinyal cepat antar-tab di perangkat yang sama (tetap ambil data dari database)
   if (typeof BroadcastChannel !== 'undefined') {
     try {
-      const bc = new BroadcastChannel(BROADCAST_NAME)
+      const bc = new BroadcastChannel(SIGNAL_CHANNEL)
       bc.onmessage = (ev) => {
         if (ev?.data) onMessage(ev.data)
       }
@@ -888,18 +852,7 @@ export function subscribeMonitorRealtime(onMessage) {
     } catch {}
   }
 
-  // 2. LocalStorage cross-tab sync
-  if (typeof window !== 'undefined') {
-    const onStorage = (ev) => {
-      if (ev.key === LOCAL_SESSIONS_KEY || ev.key === LOCAL_EVENTS_KEY) {
-        onMessage({ type: 'storage_sync' })
-      }
-    }
-    window.addEventListener('storage', onStorage)
-    cleanups.push(() => window.removeEventListener('storage', onStorage))
-  }
-
-  // 3. Supabase Realtime Broadcast (cross-device realtime!)
+  // Supabase Realtime Broadcast lintas perangkat berbeda (Desktop, Android, iPhone, dll.)
   if (supabase) {
     try {
       const ch = supabase

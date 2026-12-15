@@ -15,17 +15,26 @@ import {
 
 function getClickableLabel(el) {
   if (!el) return ''
-  const explicit = el.getAttribute('data-track-label') || el.getAttribute('aria-label') || el.getAttribute('title')
-  if (explicit && explicit.trim()) return explicit.trim().slice(0, 90)
+  const dataLabel = el.getAttribute('data-track-label')
+  if (dataLabel && dataLabel.trim()) return dataLabel.trim().slice(0, 100)
+
   const text = (el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim()
-  return text.slice(0, 90)
+  if (text) return text.slice(0, 100)
+
+  const aria = el.getAttribute('aria-label') || el.getAttribute('title') || el.getAttribute('placeholder')
+  if (aria && aria.trim()) return aria.trim().slice(0, 100)
+
+  const id = el.getAttribute('id') || el.getAttribute('name')
+  if (id) return id.slice(0, 80)
+
+  return ''
 }
 
 export default function ActivityTracker() {
   const location = useLocation()
   const { user, role, isGuest, ready } = useAuth()
   const lastTrackedPathRef = useRef('')
-  const lastClickRef = useRef({ key: '', ts: 0 })
+  const lastActionRef = useRef({ key: '', ts: 0 })
 
   // Inisialisasi sesi + heartbeat + session end
   useEffect(() => {
@@ -75,9 +84,9 @@ export default function ActivityTracker() {
       const scrollTop = window.scrollY || doc.scrollTop || 0
       const scrollHeight = Math.max(doc.scrollHeight, document.body?.scrollHeight || 0)
       const clientHeight = window.innerHeight || doc.clientHeight || 0
-      if (scrollHeight <= clientHeight + 20) return
+      if (scrollHeight <= clientHeight + 10) return
       const pct = Math.min(100, Math.round(((scrollTop + clientHeight) / scrollHeight) * 100))
-      if (pct >= 10) {
+      if (pct >= 15) {
         trackScroll(location.pathname, pct)
       }
     }
@@ -87,7 +96,7 @@ export default function ActivityTracker() {
       timer = setTimeout(() => {
         timer = null
         measureScroll()
-      }, 650)
+      }, 500)
     }
 
     window.addEventListener('scroll', onScroll, { passive: true })
@@ -97,40 +106,101 @@ export default function ActivityTracker() {
     }
   }, [location.pathname])
 
-  // Catat interaksi fitur / klik tombol & tautan penting
+  // Catat SEMUA aksi interaksi: klik tombol, tautan, tab, switch, menu, checkbox, select, file, form
   useEffect(() => {
     if (isMonitorRoute(location.pathname)) return
 
+    const emitDeduped = (feature, label, meta) => {
+      const dedupeKey = `${feature}::${label}`
+      const now = Date.now()
+      if (lastActionRef.current.key === dedupeKey && now - lastActionRef.current.ts < 350) {
+        return
+      }
+      lastActionRef.current = { key: dedupeKey, ts: now }
+      trackFeatureUse(feature, label, meta)
+    }
+
     const onClick = (ev) => {
       const target = ev.target?.closest?.(
-        'button, a[href], [role="tab"], [role="switch"], [data-track-feature], input[type="file"], label.dropzone'
+        'button, a[href], [role="button"], [role="tab"], [role="switch"], [role="menuitem"], [role="option"], summary, [data-track-feature], label.dropzone'
       )
       if (!target) return
-      // Jangan pernah log klik di dalam area input rahasia
       if (target.closest?.('[data-no-track]')) return
 
       const label = getClickableLabel(target)
       if (!label) return
 
       const feature = target.getAttribute('data-track-feature') || resolveFeatureName(location.pathname)
-      const dedupeKey = `${feature}::${label}`
-      const now = Date.now()
-      if (lastClickRef.current.key === dedupeKey && now - lastClickRef.current.ts < 1200) {
-        return
-      }
-      lastClickRef.current = { key: dedupeKey, ts: now }
-
       const tag = target.tagName?.toLowerCase() || 'el'
       const href = tag === 'a' ? target.getAttribute('href') : null
+      const roleAttr = target.getAttribute('role')
 
-      trackFeatureUse(feature, `Klik "${label}"`, {
+      let prefix = 'Klik tombol'
+      if (tag === 'a') prefix = 'Buka tautan'
+      else if (roleAttr === 'tab') prefix = 'Pilih tab'
+      else if (roleAttr === 'switch') prefix = 'Ubah sakelar'
+      else if (tag === 'summary') prefix = 'Buka bagian'
+
+      emitDeduped(feature, `${prefix} "${label}"`, {
         element: tag,
+        role: roleAttr || null,
         href: href ? href.slice(0, 140) : null,
       })
     }
 
+    const onChange = (ev) => {
+      const target = ev.target
+      if (!target || target.closest?.('[data-no-track]')) return
+      const tag = target.tagName?.toLowerCase()
+      const feature = resolveFeatureName(location.pathname)
+
+      if (tag === 'input' && target.type === 'file') {
+        const count = target.files?.length || 0
+        if (count > 0) {
+          emitDeduped(feature, `Memilih ${count} berkas di ${feature}`, { element: 'file_input', count })
+        }
+        return
+      }
+
+      if (tag === 'input' && (target.type === 'checkbox' || target.type === 'radio')) {
+        const labelEl = target.id ? document.querySelector(`label[for="${target.id}"]`) : target.closest('label')
+        const lbl = getClickableLabel(labelEl) || target.name || 'opsi'
+        emitDeduped(feature, `${target.checked ? 'Centang' : 'Hapus centang'} "${lbl}"`, {
+          element: target.type,
+          checked: Boolean(target.checked),
+        })
+        return
+      }
+
+      if (tag === 'select') {
+        const selectedText = target.options?.[target.selectedIndex]?.text || target.value || ''
+        const lbl = target.getAttribute('aria-label') || target.name || 'pilihan'
+        if (selectedText) {
+          emitDeduped(feature, `Pilih ${lbl}: "${selectedText.slice(0, 60)}"`, { element: 'select' })
+        }
+      }
+    }
+
+    const onFormSubmit = (ev) => {
+      const form = ev.target
+      if (!form || form.tagName?.toLowerCase() !== 'form') return
+      if (form.closest?.('[data-no-track]')) return
+      const feature = resolveFeatureName(location.pathname)
+      const label =
+        form.getAttribute('data-track-label') ||
+        form.getAttribute('aria-label') ||
+        `Kirim formulir di ${feature}`
+      emitDeduped(feature, label, { element: 'form_submit' })
+    }
+
     document.addEventListener('click', onClick, true)
-    return () => document.removeEventListener('click', onClick, true)
+    document.addEventListener('change', onChange, true)
+    document.addEventListener('submit', onFormSubmit, true)
+    return () => {
+      document.removeEventListener('click', onClick, true)
+      document.removeEventListener('change', onChange, true)
+      document.removeEventListener('submit', onFormSubmit, true)
+    }
   }, [location.pathname])
 
   return null

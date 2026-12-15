@@ -1,13 +1,14 @@
 // Vite Dev / Vercel Serverless Handler — Real-time Visitor & Activity Monitor API (/api/monitor)
+// Penyimpanan 100% langsung ke database Supabase (tanpa penyimpanan memori sementara).
 // Proteksi baca & hapus dengan kode akses monitor (default: 0606).
 
 const MONITOR_PASSCODE = process.env.MONITOR_PASSCODE || '0606'
-const MAX_MEM_SESSIONS = 250
-const MAX_MEM_EVENTS = 600
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
-// In-memory store (fallback untuk Vite dev server & saat tabel Supabase belum dimigrasi)
-const memSessions = new Map()
-const memEvents = []
+function toProfileUuid(val) {
+  const s = String(val || '').trim()
+  return UUID_RE.test(s) ? s : null
+}
 
 function getHeader(req, name) {
   const val = req.headers?.[name] || req.headers?.[name.toLowerCase()]
@@ -35,6 +36,54 @@ function extractClientIp(req) {
   const vercelIp = getHeader(req, 'x-vercel-forwarded-for')
   if (vercelIp) return vercelIp.split(',')[0]?.trim() || ''
   return req.socket?.remoteAddress || ''
+}
+
+function parseServerUserAgent(ua = '') {
+  const s = String(ua || '')
+  let browser = 'Browser'
+  if (/Edg(?:A|iOS)?\/([\d.]+)/.test(s)) browser = `Edge ${s.match(/Edg(?:A|iOS)?\/([\d.]+)/)[1].split('.')[0]}`
+  else if (/(?:OPR|Opera)\/([\d.]+)/.test(s)) browser = `Opera ${s.match(/(?:OPR|Opera)\/([\d.]+)/)[1].split('.')[0]}`
+  else if (/SamsungBrowser\/([\d.]+)/.test(s)) browser = `Samsung Internet ${s.match(/SamsungBrowser\/([\d.]+)/)[1].split('.')[0]}`
+  else if (/(?:Chrome|CriOS)\/([\d.]+)/.test(s)) browser = `Chrome ${s.match(/(?:Chrome|CriOS)\/([\d.]+)/)[1].split('.')[0]}`
+  else if (/(?:Firefox|FxiOS)\/([\d.]+)/.test(s)) browser = `Firefox ${s.match(/(?:Firefox|FxiOS)\/([\d.]+)/)[1].split('.')[0]}`
+  else if (/Version\/([\d.]+).*Safari/.test(s)) browser = `Safari ${s.match(/Version\/([\d.]+)/)[1].split('.')[0]}`
+
+  let os = 'Unknown OS'
+  let deviceType = 'Desktop'
+  let deviceName = 'Desktop PC'
+
+  if (/iPhone/i.test(s)) {
+    const v = s.match(/OS ([\d_]+)/)
+    os = `iOS ${v ? v[1].replace(/_/g, '.') : ''}`.trim()
+    deviceType = 'Mobile'
+    deviceName = 'Apple iPhone'
+  } else if (/iPad/i.test(s)) {
+    const v = s.match(/OS ([\d_]+)/)
+    os = `iPadOS ${v ? v[1].replace(/_/g, '.') : ''}`.trim()
+    deviceType = 'Tablet'
+    deviceName = 'Apple iPad'
+  } else if (/Android/i.test(s)) {
+    const v = s.match(/Android ([\d.]+)/)
+    os = `Android ${v ? v[1] : ''}`.trim()
+    deviceType = /Mobile/i.test(s) ? 'Mobile' : 'Tablet'
+    const m = s.match(/Android [^;)]+;\s*([^;)]+?)(?:\s+Build\/|\))/)
+    const model = m && m[1] && m[1].trim() !== 'K' ? m[1].trim() : ''
+    deviceName = model ? `Android (${model})` : deviceType === 'Tablet' ? 'Android Tablet' : 'Android Smartphone'
+  } else if (/Windows NT/i.test(s)) {
+    os = 'Windows 10/11'
+    deviceType = 'Desktop'
+    deviceName = 'Windows PC'
+  } else if (/Mac OS X|Macintosh/i.test(s)) {
+    os = 'macOS'
+    deviceType = 'Desktop'
+    deviceName = 'Apple Mac'
+  } else if (/Linux/i.test(s)) {
+    os = 'Linux'
+    deviceType = 'Desktop'
+    deviceName = 'Linux Desktop'
+  }
+
+  return { deviceName, deviceType, os, browser }
 }
 
 function extractVercelGeo(req) {
@@ -67,7 +116,9 @@ function getSupabaseConfig() {
 
 async function supabaseRest(path, options = {}) {
   const cfg = getSupabaseConfig()
-  if (!cfg) return { ok: false, skipped: true }
+  if (!cfg) {
+    return { ok: false, status: 503, error: 'SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum dikonfigurasi.' }
+  }
   try {
     const res = await fetch(`${cfg.url}/rest/v1/${path}`, {
       method: options.method || 'GET',
@@ -78,15 +129,15 @@ async function supabaseRest(path, options = {}) {
         ...(options.prefer ? { Prefer: options.prefer } : {}),
       },
       body: options.body ? JSON.stringify(options.body) : undefined,
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(10000),
     })
-    if (!res.ok) {
-      return { ok: false, status: res.status }
-    }
     const text = await res.text()
-    return { ok: true, data: text ? JSON.parse(text) : null }
-  } catch {
-    return { ok: false, error: 'network_error' }
+    if (!res.ok) {
+      return { ok: false, status: res.status, error: text || `HTTP ${res.status}` }
+    }
+    return { ok: true, status: res.status, data: text ? JSON.parse(text) : null }
+  } catch (err) {
+    return { ok: false, status: 502, error: err?.message || 'network_error' }
   }
 }
 
@@ -112,60 +163,25 @@ function mergeLocation(clientLoc = {}, serverGeo = {}) {
   return merged
 }
 
-function upsertMemorySession(session) {
-  if (!session?.session_id) return
-  const prev = memSessions.get(session.session_id)
-  const mergedFeatures = Array.from(
-    new Set([...(prev?.features_used || []), ...(session.features_used || [])])
-  ).slice(0, 50)
-  const mergedPages = Array.from(
-    new Set([...(prev?.pages_visited || []), ...(session.pages_visited || [])])
-  ).slice(0, 50)
-
-  memSessions.set(session.session_id, {
-    ...(prev || {}),
-    ...session,
-    max_scroll_percent: Math.max(prev?.max_scroll_percent || 0, session.max_scroll_percent || 0),
-    scroll_count: Math.max(prev?.scroll_count || 0, session.scroll_count || 0),
-    pageview_count: Math.max(prev?.pageview_count || 0, session.pageview_count || 1),
-    event_count: Math.max(prev?.event_count || 0, session.event_count || 1),
-    features_used: mergedFeatures,
-    pages_visited: mergedPages,
-  })
-
-  if (memSessions.size > MAX_MEM_SESSIONS) {
-    const oldestKey = memSessions.keys().next().value
-    if (oldestKey) memSessions.delete(oldestKey)
-  }
-}
-
-function pushMemoryEvent(evt) {
-  if (!evt?.id) return
-  if (memEvents.some((e) => e.id === evt.id)) return
-  memEvents.unshift(evt)
-  if (memEvents.length > MAX_MEM_EVENTS) {
-    memEvents.length = MAX_MEM_EVENTS
-  }
-}
-
-function isAuthorized(req) {
-  const codeHeader = getHeader(req, 'x-monitor-code').trim()
-  let codeQuery = ''
+function parseQuery(req) {
   try {
     const parsed = new URL(req.url || '/', 'http://localhost')
-    codeQuery = (parsed.searchParams.get('code') || '').trim()
-  } catch {}
-  const provided = codeHeader || codeQuery
-  return provided === MONITOR_PASSCODE
+    return parsed.searchParams
+  } catch {
+    return new URLSearchParams()
+  }
+}
+
+function isAuthorized(req, params) {
+  const codeHeader = getHeader(req, 'x-monitor-code').trim()
+  const codeQuery = (params.get('code') || '').trim()
+  return (codeHeader || codeQuery) === MONITOR_PASSCODE
 }
 
 export default async function handler(req, res) {
   const method = (req.method || 'GET').toUpperCase()
-  let action = ''
-  try {
-    const parsed = new URL(req.url || '/', 'http://localhost')
-    action = parsed.searchParams.get('action') || ''
-  } catch {}
+  const params = parseQuery(req)
+  const action = params.get('action') || ''
 
   // Endpoint publik ringan untuk deteksi IP & geo dari header server/Vercel
   if (method === 'GET' && action === 'geo') {
@@ -173,20 +189,32 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true, geo })
   }
 
-  // Ingest telemetri pengunjung secara realtime
+  // Ingest telemetri pengunjung langsung ke database Supabase
   if (method === 'POST') {
     const body = req.body && typeof req.body === 'object' ? req.body : {}
     const serverGeo = extractVercelGeo(req)
+    const serverDevice = parseServerUserAgent(getHeader(req, 'user-agent'))
     const nowIso = new Date().toISOString()
 
     let sessionRecord = null
     if (body.session && typeof body.session === 'object' && body.session.session_id) {
       const s = body.session
       const loc = mergeLocation(s.location || {}, serverGeo)
+      const clientDev = s.device && typeof s.device === 'object' ? s.device : {}
+      const mergedDevice = {
+        ...serverDevice,
+        ...clientDev,
+        deviceName: clientDev.deviceName || serverDevice.deviceName,
+        deviceType: clientDev.deviceType || serverDevice.deviceType,
+        os: clientDev.os || serverDevice.os,
+        browser: clientDev.browser || serverDevice.browser,
+      }
+      const profileId = toProfileUuid(s.profile_id || s.user_id)
       sessionRecord = {
         session_id: String(s.session_id).slice(0, 80),
         visitor_id: String(s.visitor_id || s.session_id).slice(0, 80),
         status: String(s.status || 'online').slice(0, 20),
+        profile_id: profileId,
         user_id: s.user_id ? String(s.user_id).slice(0, 120) : null,
         user_email: s.user_email ? String(s.user_email).slice(0, 160) : null,
         user_name: s.user_name ? String(s.user_name).slice(0, 120) : null,
@@ -203,24 +231,25 @@ export default async function handler(req, res) {
         event_count: Math.max(1, Number(s.event_count) || 1),
         features_used: Array.isArray(s.features_used) ? s.features_used.slice(0, 50) : [],
         pages_visited: Array.isArray(s.pages_visited) ? s.pages_visited.slice(0, 50) : [],
-        device: s.device && typeof s.device === 'object' ? s.device : {},
+        device: mergedDevice,
         location: loc,
         ip_address: loc.ip || serverGeo.ip || null,
         started_at: s.started_at || nowIso,
         last_seen_at: s.last_seen_at || nowIso,
         ended_at: s.ended_at || null,
       }
-      upsertMemorySession(sessionRecord)
     }
 
     let eventRecord = null
     if (body.event && typeof body.event === 'object' && body.event.event_type) {
       const e = body.event
       const loc = mergeLocation(e.location || body.session?.location || {}, serverGeo)
+      const profileId = toProfileUuid(e.profile_id || e.user_id || sessionRecord?.profile_id)
       eventRecord = {
         id: String(e.id || `evt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`).slice(0, 80),
         session_id: String(e.session_id || sessionRecord?.session_id || 'unknown').slice(0, 80),
         visitor_id: String(e.visitor_id || sessionRecord?.visitor_id || 'unknown').slice(0, 80),
+        profile_id: profileId,
         event_type: String(e.event_type).slice(0, 40),
         path: e.path ? String(e.path).slice(0, 200) : sessionRecord?.current_path || '/',
         feature_name: e.feature_name ? String(e.feature_name).slice(0, 120) : null,
@@ -233,47 +262,84 @@ export default async function handler(req, res) {
         user_name: e.user_name ? String(e.user_name).slice(0, 120) : null,
         user_role: e.user_role ? String(e.user_role).slice(0, 40) : null,
         account_type: String(e.account_type || sessionRecord?.account_type || 'visitor').slice(0, 30),
-        device_name: e.device_name ? String(e.device_name).slice(0, 140) : null,
-        device_type: e.device_type ? String(e.device_type).slice(0, 40) : null,
-        os: e.os ? String(e.os).slice(0, 80) : null,
-        browser: e.browser ? String(e.browser).slice(0, 80) : null,
+        device_name: e.device_name ? String(e.device_name).slice(0, 140) : sessionRecord?.device?.deviceName || serverDevice.deviceName,
+        device_type: e.device_type ? String(e.device_type).slice(0, 40) : sessionRecord?.device?.deviceType || serverDevice.deviceType,
+        os: e.os ? String(e.os).slice(0, 80) : sessionRecord?.device?.os || serverDevice.os,
+        browser: e.browser ? String(e.browser).slice(0, 80) : sessionRecord?.device?.browser || serverDevice.browser,
         location_label: e.location_label || loc.label,
         ip_address: e.ip_address || loc.ip || serverGeo.ip || null,
         metadata: e.metadata && typeof e.metadata === 'object' ? e.metadata : {},
         created_at: e.created_at || nowIso,
       }
-      pushMemoryEvent(eventRecord)
     }
 
-    // Simpan ke Supabase secara non-blocking jika dikonfigurasi
-    const dbTasks = []
+    // Simpan sesi dulu (karena monitor_events punya FK session_id -> monitor_sessions)
+    let savedSession = true
+    let savedEvent = true
+    let dbError = null
+
     if (sessionRecord) {
-      dbTasks.push(
-        supabaseRest('monitor_sessions?on_conflict=session_id', {
-          method: 'POST',
-          prefer: 'resolution=merge-duplicates,return=minimal',
-          body: sessionRecord,
-        })
+      // Ambil sesi eksisting di DB agar features_used, pages_visited, dan max_scroll tidak tertimpa saat reload
+      const existingRes = await supabaseRest(
+        `monitor_sessions?session_id=eq.${encodeURIComponent(sessionRecord.session_id)}&select=features_used,pages_visited,max_scroll_percent,scroll_count,pageview_count,event_count,started_at,user_id,user_email,user_name,user_role,account_type,profile_id,login_method&limit=1`
       )
-    }
-    if (eventRecord) {
-      dbTasks.push(
-        supabaseRest('monitor_events', {
-          method: 'POST',
-          prefer: 'return=minimal',
-          body: eventRecord,
-        })
-      )
-    }
-    if (dbTasks.length > 0) {
-      await Promise.allSettled(dbTasks)
+      const prev = existingRes.ok && Array.isArray(existingRes.data) && existingRes.data[0] ? existingRes.data[0] : null
+      if (prev) {
+        sessionRecord.features_used = Array.from(
+          new Set([...(Array.isArray(prev.features_used) ? prev.features_used : []), ...sessionRecord.features_used])
+        ).slice(0, 80)
+        sessionRecord.pages_visited = Array.from(
+          new Set([...(Array.isArray(prev.pages_visited) ? prev.pages_visited : []), ...sessionRecord.pages_visited])
+        ).slice(0, 80)
+        sessionRecord.max_scroll_percent = Math.max(prev.max_scroll_percent || 0, sessionRecord.max_scroll_percent || 0)
+        sessionRecord.scroll_count = Math.max(prev.scroll_count || 0, sessionRecord.scroll_count || 0)
+        sessionRecord.pageview_count = Math.max(prev.pageview_count || 1, sessionRecord.pageview_count || 1)
+        sessionRecord.event_count = Math.max(prev.event_count || 1, sessionRecord.event_count || 1)
+        if (prev.started_at) sessionRecord.started_at = prev.started_at
+        if (!sessionRecord.user_email && prev.user_email && eventRecord?.event_type !== 'logout') {
+          sessionRecord.user_id = prev.user_id
+          sessionRecord.profile_id = prev.profile_id
+          sessionRecord.user_email = prev.user_email
+          sessionRecord.user_name = prev.user_name
+          sessionRecord.user_role = prev.user_role
+          sessionRecord.account_type = prev.account_type
+          sessionRecord.login_method = prev.login_method
+        }
+      }
+
+      const rSess = await supabaseRest('monitor_sessions?on_conflict=session_id', {
+        method: 'POST',
+        prefer: 'resolution=merge-duplicates,return=minimal',
+        body: sessionRecord,
+      })
+      if (!rSess.ok) {
+        savedSession = false
+        dbError = rSess.error
+      }
     }
 
-    return res.status(200).json({ ok: true, ip: serverGeo.ip || null })
+    if (eventRecord && savedSession) {
+      const rEvt = await supabaseRest('monitor_events', {
+        method: 'POST',
+        prefer: 'return=minimal',
+        body: eventRecord,
+      })
+      if (!rEvt.ok) {
+        savedEvent = false
+        dbError = rEvt.error
+      }
+    }
+
+    return res.status(savedSession && savedEvent ? 200 : 503).json({
+      ok: Boolean(savedSession && savedEvent),
+      stored: 'database',
+      ip: serverGeo.ip || null,
+      ...(dbError ? { error: dbError } : {}),
+    })
   }
 
   // Semua akses baca / hapus data monitor WAJIB pakai kode 0606
-  if (!isAuthorized(req)) {
+  if (!isAuthorized(req, params)) {
     return res.status(401).json({ error: 'Kode akses monitor tidak valid.' })
   }
 
@@ -282,54 +348,114 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, verified: true })
     }
 
-    const [sessRes, evtRes] = await Promise.all([
-      supabaseRest('monitor_sessions?select=*&order=last_seen_at.desc&limit=200'),
-      supabaseRest('monitor_events?select=*&order=created_at.desc&limit=400'),
+    const [sessRes, evtRes, profRes] = await Promise.all([
+      supabaseRest('monitor_sessions?select=*,profile:profiles(id,name,role,created_at)&order=last_seen_at.desc&limit=250'),
+      supabaseRest('monitor_events?select=*,profile:profiles(id,name,role)&order=created_at.desc&limit=500'),
+      supabaseRest('profiles?select=id,name,role,created_at&order=created_at.desc&limit=100'),
     ])
 
-    const dbSessions = sessRes.ok && Array.isArray(sessRes.data) ? sessRes.data : []
-    const dbEvents = evtRes.ok && Array.isArray(evtRes.data) ? evtRes.data : []
-
-    // Gabungkan data Supabase & in-memory tanpa duplikasi
-    const sessionMap = new Map()
-    for (const s of dbSessions) sessionMap.set(s.session_id, s)
-    for (const s of memSessions.values()) {
-      const existing = sessionMap.get(s.session_id)
-      if (!existing || new Date(s.last_seen_at).getTime() >= new Date(existing.last_seen_at).getTime()) {
-        sessionMap.set(s.session_id, s)
-      }
-    }
-
-    const eventMap = new Map()
-    for (const e of dbEvents) eventMap.set(e.id, e)
-    for (const e of memEvents) {
-      if (!eventMap.has(e.id)) eventMap.set(e.id, e)
-    }
-
-    const sessions = Array.from(sessionMap.values()).sort(
-      (a, b) => new Date(b.last_seen_at || 0).getTime() - new Date(a.last_seen_at || 0).getTime()
-    )
-    const events = Array.from(eventMap.values())
-      .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime())
-      .slice(0, 400)
+    const dbReady = Boolean(sessRes.ok && evtRes.ok)
+    const sessions = sessRes.ok && Array.isArray(sessRes.data) ? sessRes.data : []
+    const events = evtRes.ok && Array.isArray(evtRes.data) ? evtRes.data : []
+    const profiles = profRes.ok && Array.isArray(profRes.data) ? profRes.data : []
 
     return res.status(200).json({
       ok: true,
-      source: sessRes.ok ? 'supabase+memory' : 'memory',
+      dbReady,
+      source: 'database',
+      dbError: dbReady ? null : sessRes.error || evtRes.error || 'Tabel monitor_sessions / monitor_events belum dibuat di database.',
       sessions,
       events,
+      profiles,
       serverTime: new Date().toISOString(),
     })
   }
 
   if (method === 'DELETE') {
-    memSessions.clear()
-    memEvents.length = 0
-    await Promise.allSettled([
-      supabaseRest('monitor_events?id=neq.__none__', { method: 'DELETE', prefer: 'return=minimal' }),
-      supabaseRest('monitor_sessions?session_id=neq.__none__', { method: 'DELETE', prefer: 'return=minimal' }),
-    ])
-    return res.status(200).json({ ok: true, cleared: true })
+    const sessionId = (params.get('sessionId') || '').trim()
+    const eventId = (params.get('eventId') || '').trim()
+    const scope = (params.get('scope') || '').trim().toLowerCase()
+
+    // Hapus satu event spesifik dari database
+    if (eventId) {
+      const delEvt = await supabaseRest(`monitor_events?id=eq.${encodeURIComponent(eventId)}`, {
+        method: 'DELETE',
+        prefer: 'return=minimal',
+      })
+      if (!delEvt.ok) {
+        return res.status(503).json({ ok: false, error: delEvt.error || 'Gagal menghapus log dari database.' })
+      }
+      return res.status(200).json({ ok: true, deleted: 'event', eventId })
+    }
+
+    // Hapus satu sesi beserta seluruh event-nya dari database
+    if (sessionId) {
+      await supabaseRest(`monitor_events?session_id=eq.${encodeURIComponent(sessionId)}`, {
+        method: 'DELETE',
+        prefer: 'return=minimal',
+      })
+      const delSess = await supabaseRest(`monitor_sessions?session_id=eq.${encodeURIComponent(sessionId)}`, {
+        method: 'DELETE',
+        prefer: 'return=minimal',
+      })
+      if (!delSess.ok) {
+        return res.status(503).json({ ok: false, error: delSess.error || 'Gagal menghapus sesi dari database.' })
+      }
+      return res.status(200).json({ ok: true, deleted: 'session', sessionId })
+    }
+
+    // Hapus semua Riwayat Login saja
+    if (scope === 'logins') {
+      const delLogins = await supabaseRest(
+        'monitor_events?event_type=in.(login,login_failed,logout,register)',
+        { method: 'DELETE', prefer: 'return=minimal' }
+      )
+      if (!delLogins.ok) {
+        return res.status(503).json({ ok: false, error: delLogins.error || 'Gagal menghapus riwayat login.' })
+      }
+      return res.status(200).json({ ok: true, deleted: 'logins' })
+    }
+
+    // Hapus semua Stream Aktivitas (monitor_events) saja
+    if (scope === 'events' || scope === 'stream') {
+      const delEvts = await supabaseRest('monitor_events?id=neq.__none__', {
+        method: 'DELETE',
+        prefer: 'return=minimal',
+      })
+      if (!delEvts.ok) {
+        return res.status(503).json({ ok: false, error: delEvts.error || 'Gagal menghapus stream aktivitas.' })
+      }
+      return res.status(200).json({ ok: true, deleted: 'events' })
+    }
+
+    // Hapus data analitik (fitur, halaman, scroll)
+    if (scope === 'analytics') {
+      const delAnalytics = await supabaseRest(
+        'monitor_events?event_type=in.(page_view,feature_use,scroll)',
+        { method: 'DELETE', prefer: 'return=minimal' }
+      )
+      if (!delAnalytics.ok) {
+        return res.status(503).json({ ok: false, error: delAnalytics.error || 'Gagal menghapus data analitik.' })
+      }
+      return res.status(200).json({ ok: true, deleted: 'analytics' })
+    }
+
+    // Hapus SEMUA data monitor (sessions + events) dari database
+    const delAllEvents = await supabaseRest('monitor_events?id=neq.__none__', {
+      method: 'DELETE',
+      prefer: 'return=minimal',
+    })
+    const delAllSessions = await supabaseRest('monitor_sessions?session_id=neq.__none__', {
+      method: 'DELETE',
+      prefer: 'return=minimal',
+    })
+    if (!delAllEvents.ok || !delAllSessions.ok) {
+      return res.status(503).json({
+        ok: false,
+        error: delAllEvents.error || delAllSessions.error || 'Gagal membersihkan data di database.',
+      })
+    }
+    return res.status(200).json({ ok: true, deleted: scope || 'all', cleared: true })
   }
 
   return res.status(405).json({ error: 'Method not allowed' })
