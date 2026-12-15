@@ -254,9 +254,9 @@ export function AuthPanel({ initialMode = 'login', embedded = false }) {
     setBusyRole(account.role)
     try {
       if (supabase) {
-        await signIn(account.email, account.password)
+        await signIn(account.email, account.password, { isDemo: true, name: account.name })
       } else {
-        signInAsGuest(account.name, account.role)
+        signInAsGuest(account.name, account.role, { isDemo: true, email: account.email })
       }
       nav('/app')
     } catch (x) {

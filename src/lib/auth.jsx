@@ -4,6 +4,13 @@ import { supabase } from './supabase.js'
 import { validatePassword, generateSecureHex } from './security.js'
 import { getOrCreateSigningKey, registerPublicKeyInSupabase } from './keystore.js'
 import AuthTransitionOverlay from '../components/AuthTransitionOverlay.jsx'
+import {
+  isDemoAccountEmail,
+  trackLogin,
+  trackLoginFailed,
+  trackLogout,
+  trackRegister,
+} from './monitor.js'
 
 const GUEST_KEY = config.storageKeys.guestUser
 const DEFAULT_ROLE = config.app.defaultRole
@@ -146,24 +153,33 @@ export function AuthProvider({ children }) {
     demo: isGuest,
 
     // Mode lokal (fallback saat server autentikasi belum dikonfigurasi, mis. CI/offline)
-    signInAsGuest(name = 'Tamu', requestedRole = DEFAULT_ROLE) {
+    signInAsGuest(name = 'Tamu', requestedRole = DEFAULT_ROLE, options = {}) {
+      const normalizedRole = normalizeRole(requestedRole)
       const u = {
         id: `guest-${generateSecureHex(8)}`,
-        email: 'tamu@amora.local',
+        email: options.email || 'tamu@amora.local',
         is_guest: true,
         user_metadata: {
           name: String(name || 'Tamu').trim() || 'Tamu',
-          role: normalizeRole(requestedRole),
+          role: normalizedRole,
         },
       }
       localStorage.setItem(GUEST_KEY, JSON.stringify(u))
       setServerRole(null)
       setUser(u)
+      trackLogin({
+        userId: u.id,
+        email: u.email,
+        name: u.user_metadata.name,
+        role: normalizedRole,
+        accountType: options.isDemo ? 'demo' : 'guest',
+        method: options.isDemo ? 'demo_quick_local' : 'guest',
+      })
       return u
     },
 
     // Sandi salah = DITOLAK. TIDAK ADA fallback ke demoLogin.
-    async signIn(email, password) {
+    async signIn(email, password, options = {}) {
       const cleanEmail = String(email || '').trim().toLowerCase()
       const cleanPass = String(password || '')
       if (!cleanEmail || !cleanPass) {
@@ -184,6 +200,11 @@ export function AuthProvider({ children }) {
           password: cleanPass,
         })
         if (error) {
+          trackLoginFailed({
+            email: cleanEmail,
+            reason: 'Email atau kata sandi salah',
+            method: options.isDemo ? 'demo_quick' : 'password',
+          })
           throw new Error('Email atau kata sandi salah. Akses ditolak.')
         }
         if (!data?.user) {
@@ -191,7 +212,16 @@ export function AuthProvider({ children }) {
         }
         localStorage.removeItem(GUEST_KEY)
         setUser(data.user)
-        await syncProfileRole(data.user)
+        const resolvedRole = await syncProfileRole(data.user)
+        const isDemo = Boolean(options.isDemo || isDemoAccountEmail(cleanEmail))
+        trackLogin({
+          userId: data.user.id,
+          email: cleanEmail,
+          name: options.name || data.user.user_metadata?.name || cleanEmail.split('@')[0],
+          role: resolvedRole || DEFAULT_ROLE,
+          accountType: isDemo ? 'demo' : 'registered',
+          method: options.isDemo ? 'demo_quick' : 'password',
+        })
         const elapsed = Date.now() - started
         if (elapsed < 650) await sleep(650 - elapsed)
         setTimeout(() => setTransitionState(null), 180)
@@ -248,6 +278,7 @@ export function AuthProvider({ children }) {
       }
 
       // Keluar dari sesi otomatis agar pengguna masuk secara eksplisit
+      trackRegister({ email: cleanEmail, name: cleanName, role: redeemedRole })
       await supabase.auth.signOut().catch(() => {})
       localStorage.removeItem(GUEST_KEY)
       setUser(null)
@@ -274,6 +305,12 @@ export function AuthProvider({ children }) {
     },
 
     async signOut(onBeforeClear) {
+      trackLogout({
+        email: user?.email || null,
+        name: user?.user_metadata?.name || null,
+        role,
+        accountType: isDemoAccountEmail(user?.email) ? 'demo' : isGuest ? 'guest' : 'registered',
+      })
       setTransitionState({
         type: 'logout',
         title: 'Menutup Sesi dengan Aman…',

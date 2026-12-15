@@ -13,6 +13,9 @@
     "api/ai.js": {
       "maxDuration": 30,
       "includeFiles": "config.json"
+    },
+    "api/monitor.js": {
+      "maxDuration": 15
     }
   },
   "headers": [
