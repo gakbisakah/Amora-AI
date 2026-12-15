@@ -118,7 +118,7 @@ export function AuthPanel({ initialMode = 'login', embedded = false }) {
   const [busyRole, setBusyRole] = useState(null)
   const [step, setStep] = useState(1)
   const [hasInvite, setHasInvite] = useState(false)
-  const [showDemo, setShowDemo] = useState(false)
+  const [showDemo, setShowDemo] = useState(true)
   const [touched, setTouched] = useState({})
   const [focus, setFocus] = useState('')
 

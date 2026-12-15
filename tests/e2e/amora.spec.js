@@ -4,9 +4,9 @@ test.describe('Amora AI — E2E Functional & Security Suite', () => {
   test('TEST 12: Halaman publik /, /verifikasi, /bantuan, /masuk, /daftar dapat diakses tanpa login dan tanpa /transparansi', async ({ page }) => {
     await page.goto('/')
     await expect(
-      page.getByRole('heading', { name: /Jembatan bukti digital yang utuh antara warga dan layanan hukum\./i })
+      page.getByRole('heading', { name: /Sebelum dihapus, segel dulu\./i })
     ).toBeVisible()
-    await expect(page.getByRole('button', { name: /Masuk Akun/i }).first()).toBeVisible()
+    await expect(page.getByRole('button', { name: /(Segel Bukti|Masuk Akun)/i }).first()).toBeVisible()
 
     await page.goto('/verifikasi')
     await expect(page.getByRole('heading', { name: /Verifikator Bukti Digital/i })).toBeVisible()
@@ -184,7 +184,7 @@ test.describe('Amora AI — E2E Functional & Security Suite', () => {
 
     // 5. Privasi: Perubahan persetujuan dicatat di consent_log
     await page.goto('/app/privasi')
-    await page.getByRole('button', { name: /(Tidak Aktif \(Setujui\)|Aktif \(Cabut\))/i }).first().click()
+    await page.getByRole('button', { name: /(Tidak Aktif \(Setujui\)|Disetujui \(Cabut\)|Aktif \(Cabut\))/i }).first().click()
     await expect(page.getByText(/dicatat dalam riwayat persetujuan/i)).toBeVisible()
 
     // 6. Mobile drawer (390px) & logout aman
@@ -198,7 +198,7 @@ test.describe('Amora AI — E2E Functional & Security Suite', () => {
     await page.getByRole('button', { name: /Keluar akun/i }).click()
     await expect(page).toHaveURL(/\/$/, { timeout: 15000 })
     await expect(
-      page.getByRole('heading', { name: /Jembatan bukti digital yang utuh antara warga dan layanan hukum\./i })
+      page.getByRole('heading', { name: /Sebelum dihapus, segel dulu\./i })
     ).toBeVisible()
   })
 })
